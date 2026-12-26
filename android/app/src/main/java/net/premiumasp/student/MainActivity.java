@@ -97,6 +97,12 @@ public class MainActivity extends Activity {
             if (Build.VERSION.SDK_INT >= 33 && !has(Manifest.permission.POST_NOTIFICATIONS)) requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS}, P_WATCH);
             else startWatch();
         }); }
+        @JavascriptInterface public void setHome(String p) { Net.prefs(MainActivity.this).edit().putString("home", p != null && p.matches("-?[0-9.]+,-?[0-9.]+") ? p : "").apply(); }
+        @JavascriptInterface public void openApp(String id) { runOnUiThread(() -> {
+            if (!Arrays.asList("sinet.startup.inDriver", "com.careem.acma", "com.didiglobal.passenger").contains(id)) return;
+            Intent i = getPackageManager().getLaunchIntentForPackage(id);
+            try { startActivity(i != null ? i : new Intent(Intent.ACTION_VIEW, Uri.parse("https://play.google.com/store/apps/details?id=" + id))); toast("الوجهة اتنسخت، الصقها في التطبيق"); } catch (Exception e) { toast("ما اتفتحش"); }
+        }); }
         @JavascriptInterface public void stopAll() { runOnUiThread(() -> {
             Net.prefs(MainActivity.this).edit().clear().apply();
             stopService(new Intent(MainActivity.this, OutService.class)); stopService(new Intent(MainActivity.this, WatchService.class));
@@ -120,7 +126,7 @@ public class MainActivity extends Activity {
     void start(Intent i) { if (Build.VERSION.SDK_INT >= 26) startForegroundService(i); else startService(i); }
     void startOutNow() {
         if (!has(Manifest.permission.ACCESS_FINE_LOCATION) && !has(Manifest.permission.ACCESS_COARSE_LOCATION)) { toast("لازم تسمح بالمكان عشان بابا وماما يطمنوا عليك"); changed(); return; }
-        Net.prefs(this).edit().putLong("sent", 0).apply();
+        Net.prefs(this).edit().putLong("sent", 0).putBoolean("away", false).apply();
         try { start(new Intent(this, OutService.class)); battery(); } catch (Exception e) { toast("ما اشتغلتش، جرب تاني"); }
         new Handler(Looper.getMainLooper()).postDelayed(MainActivity::changed, 700);
     }

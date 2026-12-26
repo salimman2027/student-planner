@@ -10,8 +10,8 @@ builder.WebHost.ConfigureKestrel(o => o.Limits.MaxRequestBodySize = 160 * 1024);
 var app = builder.Build();
 
 const string Cookie = "sp_session";
-string[] cols = ["slots", "done", "exams", "rewards", "claims", "profile", "money", "friends", "upcoming", "vault"];
-string[] kinds = ["track", "out", "home", "ok", "sos"];
+string[] cols = ["slots", "done", "exams", "rewards", "claims", "profile", "money", "friends", "upcoming", "vault", "places"];
+string[] kinds = ["track", "out", "home", "ok", "sos", "ride"];
 var dir = builder.Configuration["DataDir"] ?? Path.Combine(app.Environment.ContentRootPath, "App_Data");
 Directory.CreateDirectory(dir);
 var cs = new SqliteConnectionStringBuilder { DataSource = Path.Combine(dir, "planner.db"), ForeignKeys = true, DefaultTimeout = 15 }.ToString();
@@ -43,6 +43,7 @@ using (var c = Open())
         CREATE TABLE IF NOT EXISTS Teams(Code TEXT PRIMARY KEY, Name TEXT NOT NULL);
         CREATE TABLE IF NOT EXISTS Members(UserId TEXT PRIMARY KEY REFERENCES Users(Id) ON DELETE CASCADE, Code TEXT NOT NULL REFERENCES Teams(Code) ON DELETE CASCADE);
         CREATE TABLE IF NOT EXISTS Meta(K TEXT PRIMARY KEY, V TEXT NOT NULL);").ExecuteNonQuery();
+    if ((long)Cmd(c, "SELECT COUNT(*) FROM pragma_table_info('Locs') WHERE name='Note'").ExecuteScalar()! == 0) Cmd(c, "ALTER TABLE Locs ADD COLUMN Note TEXT").ExecuteNonQuery();
     // مفتاح توقيع الجلسات: عشوائي ويتعمل مرة واحدة
     Cmd(c, "INSERT OR IGNORE INTO Meta VALUES('key',$v)", ("$v", Convert.ToBase64String(RandomNumberGenerator.GetBytes(32)))).ExecuteNonQuery();
     key = Convert.FromBase64String((string)Cmd(c, "SELECT V FROM Meta WHERE K='key'").ExecuteScalar()!);
@@ -236,10 +237,18 @@ app.MapPost("/api/loc", (HttpContext x, JsonElement b) =>
     if (lat is null || lng is null) { lat = lng = null; if (kind is "track") return Err(400, "المكان ناقص."); }
     using var c = Open();
     if (kind != "sos" && (long)Cmd(c, "SELECT COUNT(*) FROM Locs WHERE UserId=$u AND At>$t", ("$u", me.Id), ("$t", DateTime.UtcNow.AddMinutes(-10).ToString("yyyy-MM-ddTHH:mm:ssZ"))).ExecuteScalar()! > 60) return Err(429, "استنى شوية وجرب تاني.");
-    var id = (long)Cmd(c, "INSERT INTO Locs(UserId,At,Kind,Lat,Lng,Acc) VALUES($u,$t,$k,$a,$o,$c) RETURNING Id", ("$u", me.Id), ("$t", Now()), ("$k", kind), ("$a", lat), ("$o", lng), ("$c", Num("acc", 1e7))).ExecuteScalar()!;
+    var id = (long)Cmd(c, "INSERT INTO Locs(UserId,At,Kind,Lat,Lng,Acc,Note) VALUES($u,$t,$k,$a,$o,$c,$n) RETURNING Id", ("$n", kind == "ride" && b.TryGetProperty("to", out var to) && to.ValueKind == JsonValueKind.Object && to.GetRawText().Length < 500 ? to.GetRawText() : null), ("$u", me.Id), ("$t", Now()), ("$k", kind), ("$a", lat), ("$o", lng), ("$c", Num("acc", 1e7))).ExecuteScalar()!;
     Cmd(c, "DELETE FROM Locs WHERE At<$t", ("$t", DateTime.UtcNow.AddDays(-7).ToString("yyyy-MM-ddTHH:mm:ssZ"))).ExecuteNonQuery();
     return Results.Json(new { id });
 });
+app.MapGet("/api/loc", (HttpContext x) => { using var c = Open(); return Results.Json(LocsOf(c, Cur(x).Id, 400)); });
+List<object> LocsOf(SqliteConnection c, string id, int max)
+{
+    var l = new List<object>();
+    using var r = Cmd(c, "SELECT Id,At,Kind,Lat,Lng,Acc,SeenBy,Note FROM Locs WHERE UserId=$s ORDER BY Id DESC LIMIT $m", ("$s", id), ("$m", max)).ExecuteReader();
+    while (r.Read()) l.Add(new { id = r.GetInt64(0), at = r.GetString(1), kind = r.GetString(2), lat = r.IsDBNull(3) ? (double?)null : r.GetDouble(3), lng = r.IsDBNull(4) ? (double?)null : r.GetDouble(4), acc = r.IsDBNull(5) ? (double?)null : r.GetDouble(5), seenBy = r.IsDBNull(6) ? null : r.GetString(6), to = r.IsDBNull(7) ? (JsonElement?)null : JsonSerializer.Deserialize<JsonElement>(r.GetString(7)) });
+    return l;
+}
 // الطالب يعرف مين يقدر يشوف مكانه، وهل حد شاف آخر استغاثة
 app.MapGet("/api/family", (HttpContext x) =>
 {
@@ -258,15 +267,13 @@ app.MapGet("/api/children", (HttpContext x) =>
     using (var r = Cmd(c, "SELECT u.Id,u.Name FROM Links l JOIN Users u ON u.Id=l.StudentId WHERE l.ParentId=$p ORDER BY u.Name", ("$p", Cur(x).Id)).ExecuteReader()) while (r.Read()) kids.Add((r.GetString(0), r.GetString(1)));
     foreach (var k in kids)
     {
-        var locs = new List<object>(); var friends = new List<JsonElement>(); JsonElement? av = null;
-        using (var r = Cmd(c, "SELECT Id,At,Kind,Lat,Lng,Acc,SeenBy FROM Locs WHERE UserId=$s ORDER BY Id DESC LIMIT 60", ("$s", k.id)).ExecuteReader())
-            while (r.Read()) locs.Add(new { id = r.GetInt64(0), at = r.GetString(1), kind = r.GetString(2), lat = r.IsDBNull(3) ? (double?)null : r.GetDouble(3), lng = r.IsDBNull(4) ? (double?)null : r.GetDouble(4), acc = r.IsDBNull(5) ? (double?)null : r.GetDouble(5), seenBy = r.IsDBNull(6) ? null : r.GetString(6) });
-        using (var r = Cmd(c, "SELECT Col,Data FROM Docs WHERE UserId=$s AND (Col='friends' OR (Col='profile' AND Id='me'))", ("$s", k.id)).ExecuteReader())
-            while (r.Read()) { var d = JsonSerializer.Deserialize<JsonElement>(r.GetString(1)); if (r.GetString(0) == "friends") friends.Add(d); else av = d; }
+        var locs = LocsOf(c, k.id, 400); var friends = new List<JsonElement>(); var places = new List<JsonElement>(); JsonElement? av = null;
+        using (var r = Cmd(c, "SELECT Col,Data FROM Docs WHERE UserId=$s AND (Col IN ('friends','places') OR (Col='profile' AND Id='me'))", ("$s", k.id)).ExecuteReader())
+            while (r.Read()) { var d = JsonSerializer.Deserialize<JsonElement>(r.GetString(1)); if (r.GetString(0) == "friends") friends.Add(d); else if (r.GetString(0) == "places") places.Add(d); else av = d; }
         var claims = new List<object>();
         using (var r = Cmd(c, "SELECT Id,Data FROM Docs WHERE UserId=$s AND Col='claims' AND Id NOT IN (SELECT Ref FROM Decisions WHERE StudentId=$s) LIMIT 30", ("$s", k.id)).ExecuteReader())
             while (r.Read()) claims.Add(new { id = r.GetString(0), data = JsonSerializer.Deserialize<JsonElement>(r.GetString(1)) });
-        l.Add(new { k.id, k.name, avatar = av, locs, friends, claims });
+        l.Add(new { k.id, k.name, avatar = av, locs, friends, places, claims });
     }
     return Results.Json(l);
 });

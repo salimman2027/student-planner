@@ -10,7 +10,7 @@ import java.util.Locale;
 /** الطالب داس «أنا نازل»: بيبعت مكانه كل ربع ساعة، وإشعار ظاهر طول الوقت، ويقف لما يدوس «رجعت البيت». */
 public class OutService extends Service {
     static final String HOME = "home";
-    static final long EVERY = 15 * 60_000L, RETRY = 2 * 60_000L, WAIT = 45_000L;
+    static final long EVERY = 15 * 60_000L, CHECK = 4 * 60_000L, RETRY = 2 * 60_000L, WAIT = 45_000L;
     static volatile boolean running = false;
     HandlerThread ht; Handler h; LocationManager lm; PowerManager.WakeLock wl;
     Location best; LocationListener cur; boolean started = false;
@@ -49,13 +49,15 @@ public class OutService extends Service {
         return START_STICKY;
     }
 
-    void goHome() {
+    void goHome() { goHome(null); }
+    void goHome(Location at) {
         boolean ok = false;
+        String body = at == null ? "{\"kind\":\"home\"}" : String.format(Locale.US, "{\"kind\":\"home\",\"lat\":%.6f,\"lng\":%.6f,\"acc\":%.0f}", at.getLatitude(), at.getLongitude(), at.getAccuracy());
         for (int n = 0; n < 3 && !ok; n++) {
-            try { int c = Net.call("loc", "{\"kind\":\"home\"}").code; ok = c == 200 || c == 401; } catch (Exception e) { SystemClock.sleep(3000); }
+            try { int c = Net.call("loc", body).code; ok = c == 200 || c == 401; } catch (Exception e) { SystemClock.sleep(3000); }
         }
         final boolean sent = ok;
-        new Handler(Looper.getMainLooper()).post(() -> android.widget.Toast.makeText(this, sent ? "حمد لله على السلامة!" : "النت فاصل، بابا وماما ما وصلهمش إنك رجعت", android.widget.Toast.LENGTH_LONG).show());
+        new Handler(Looper.getMainLooper()).post(() -> android.widget.Toast.makeText(this, sent ? "حمد لله على السلامة! بلّغنا حساب بابا وماما" : "النت فاصل، بابا وماما ما وصلهمش إنك رجعت", android.widget.Toast.LENGTH_LONG).show());
         Net.prefs(this).edit().putBoolean("out", false).apply();
         running = false; stopSelf(); MainActivity.changed();
     }
@@ -85,6 +87,16 @@ public class OutService extends Service {
         if (l != cur || !running) return;
         cur = null;
         try { lm.removeUpdates(l); } catch (Exception ignored) {}
+        // لو البيت محفوظ: بنشيّك كل 4 دقايق، وأول ما يوصل بنبلّغ الأهل ونقف لوحدنا
+        SharedPreferences pr = Net.prefs(this); String hm = pr.getString("home", ""); boolean hasHome = !hm.isEmpty();
+        if (hasHome && best != null && best.getAccuracy() <= 150) {
+            String[] a = hm.split(","); float[] d = new float[1];
+            Location.distanceBetween(best.getLatitude(), best.getLongitude(), Double.parseDouble(a[0]), Double.parseDouble(a[1]), d);
+            if (d[0] > 250) pr.edit().putBoolean("away", true).apply();
+            else if (d[0] <= 150 && pr.getBoolean("away", false)) { goHome(best); return; }
+        }
+        long since = System.currentTimeMillis() - pr.getLong("sent", 0);
+        if (hasHome && best != null && since < EVERY - 60_000L) { h.postDelayed(this::locate, Math.min(CHECK, EVERY - since)); return; }
         String msg; boolean ok = false;
         if (best == null) msg = "مش عارفين نجيب مكانك. افتح الـGPS.";
         else try {
@@ -95,7 +107,7 @@ public class OutService extends Service {
         } catch (Exception e) { msg = "النت فاصل، هنجرب تاني"; }
         if (ok) Net.prefs(this).edit().putLong("sent", System.currentTimeMillis()).apply();
         update(msg); MainActivity.changed();
-        h.postDelayed(this::locate, ok ? EVERY : RETRY);
+        h.postDelayed(this::locate, ok ? (hasHome ? CHECK : EVERY) : RETRY);
     }
 
     @Override public void onDestroy() {

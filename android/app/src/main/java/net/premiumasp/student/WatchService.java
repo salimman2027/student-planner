@@ -19,6 +19,7 @@ public class WatchService extends Service {
         NotificationManager nm = c.getSystemService(NotificationManager.class);
         nm.createNotificationChannel(new NotificationChannel("watch", "المتابعة شغالة", NotificationManager.IMPORTANCE_MIN));
         nm.createNotificationChannel(new NotificationChannel("info", "الاطمئنان", NotificationManager.IMPORTANCE_DEFAULT));
+        nm.createNotificationChannel(new NotificationChannel("ride", "طلب مشوار", NotificationManager.IMPORTANCE_HIGH));
         NotificationChannel s = new NotificationChannel("sos", "نجدة SOS", NotificationManager.IMPORTANCE_HIGH);
         s.setSound(RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM), new AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_ALARM).build());
         s.enableVibration(true); s.setVibrationPattern(new long[]{0, 800, 300, 800, 300, 800});
@@ -59,9 +60,9 @@ public class WatchService extends Service {
             long last = a.length() < 20 ? o.getLong("last") : a.getJSONObject(a.length() - 1).getLong("id");
             for (int i = 0; i < a.length(); i++) {
                 JSONObject x = a.getJSONObject(i); String n = x.getString("name"), k = x.getString("kind"); boolean sos = k.equals("sos");
-                Notification.Builder b = nb(sos ? "sos" : "info").setAutoCancel(true)
+                Notification.Builder b = nb(sos ? "sos" : k.equals("ride") ? "ride" : "info").setAutoCancel(true)
                         .setContentTitle(sos ? "SOS! " + n + " محتاج مساعدة" : n)
-                        .setContentText(sos ? "افتح التطبيق وشوف مكانه وكلّمه حالًا" : k.equals("ok") ? "بيطمّنك إنه بخير" : k.equals("out") ? "نزل من البيت" : "رجع البيت");
+                        .setContentText(sos ? "افتح التطبيق وشوف مكانه وكلّمه حالًا" : k.equals("ok") ? "بيطمّنك إنه بخير" : k.equals("out") ? "نزل من البيت" : k.equals("ride") ? "عايز حد ياخده. افتح وشوف مكانه" : "وصل البيت بالسلامة");
                 if (sos) {
                     b.setCategory(Notification.CATEGORY_ALARM);
                     if (Build.VERSION.SDK_INT < 26) b.setPriority(Notification.PRIORITY_MAX).setSound(RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM)).setVibrate(new long[]{0, 800, 300, 800});

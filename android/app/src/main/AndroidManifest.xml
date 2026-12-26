@@ -11,6 +11,7 @@
     <uses-permission android:name="android.permission.WAKE_LOCK"/>
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED"/>
     <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS"/>
+    <queries><package android:name="sinet.startup.inDriver"/><package android:name="com.careem.acma"/><package android:name="com.didiglobal.passenger"/></queries>
     <application android:label="@string/app_name" android:icon="@mipmap/ic_launcher" android:supportsRtl="true" android:allowBackup="false"
         android:usesCleartextTraffic="false" android:theme="@android:style/Theme.DeviceDefault.Light.NoActionBar">
         <activity android:name=".MainActivity" android:exported="true" android:launchMode="singleTask" android:configChanges="orientation|screenSize|keyboardHidden|uiMode">
