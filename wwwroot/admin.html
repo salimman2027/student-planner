@@ -27,6 +27,7 @@ label{display:block;font-size:14px;font-weight:600;margin:12px 0 4px}
 header{background:var(--main);color:#fff;padding:16px 0}h1{font-size:27px}header a{color:#fff;font-size:14px;padding:10px 0}
 main{padding-top:20px!important;padding-bottom:48px!important}.warn{color:var(--bad);font-size:14px;font-weight:600;margin:12px 0}.warn.ok{color:var(--ink)}
 form .go{margin-top:4px}.nar{max-width:420px}
+.tabs{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:16px}.tabs .on{background:var(--main);color:#fff}.kids label{display:flex;align-items:center;gap:10px;font-weight:400;min-height:44px;margin:0}.kids input{width:22px;min-height:22px}
 .st{border-bottom:1px solid var(--line);padding:12px 0;flex-wrap:nowrap}.st b{display:block}.off{opacity:.65}
 dialog{width:min(460px,calc(100% - 24px));max-height:92dvh;overflow:auto;border:0;border-radius:16px;background:var(--bg);color:var(--ink);padding:18px}dialog::backdrop{background:#0009}
 .act{display:flex;gap:8px;flex-wrap:wrap;margin-top:14px}.del{color:var(--bad);margin-inline-start:auto}.pw{display:flex;gap:8px}.pw input{direction:ltr;text-align:start}.pw button{flex:none}
@@ -34,40 +35,42 @@ dialog{width:min(460px,calc(100% - 24px));max-height:92dvh;overflow:auto;border:
 .ck{display:flex;align-items:center;gap:10px;font-weight:400}.ck input{width:22px;min-height:22px}</style>
 </head>
 <body>
-<header><div class="w"><div class="row"><h1>حسابات الطلبة</h1><a href="account.html">حسابي</a></div></div></header>
-<main class="w"><div class="row"><h2 id="c">الطلبة</h2><button class="go" id="new">إضافة طالب</button></div>
-<label for="q">بحث</label><input id="q" type="search" placeholder="اسم الطالب أو اسم المستخدم"><p class="warn" id="m" role="status"></p><div id="l"></div></main>
+<header><div class="w"><div class="row"><h1>الحسابات</h1><a href="account.html">حسابي</a></div></div></header>
+<main class="w"><div class="tabs"><button data-k="students">الطلبة</button><button data-k="parents">أولياء الأمور</button></div><div class="row"><h2 id="c">الطلبة</h2><button class="go" id="new">إضافة طالب</button></div>
+<label for="q">بحث</label><input id="q" type="search" placeholder="الاسم أو اسم المستخدم"><p class="warn" id="m" role="status"></p><div id="l"></div></main>
 <dialog id="d"><form id="f"><h2 id="t"></h2>
-<label for="n">اسم الطالب</label><input id="n" maxlength="80" autocomplete="off" required>
+<label for="n">الاسم</label><input id="n" maxlength="80" autocomplete="off" required>
 <label for="u">اسم المستخدم</label><input id="u" maxlength="30" autocomplete="off" autocapitalize="none" required>
 <label for="p" id="pl"></label><div class="pw"><input id="p" autocomplete="off" autocapitalize="none" maxlength="100"><button type="button" id="gen">اقترح كلمة</button></div>
+<div id="kb"><label>أولاده</label><p class="m">هيشوف مكانهم اللي بيبعتوه وأسماء صحابهم. اربطه بأولاده هو بس.</p><div class="kids" id="kd"></div></div>
 <label class="ck"><input id="a" type="checkbox">الحساب شغال</label>
 <p class="warn" id="e" role="alert"></p><div class="act"><button class="go">حفظ</button><button type="button" data-x>إلغاء</button><button type="button" class="del" id="del">حذف</button></div></form></dialog>
 <dialog id="k"><h2>بيانات الدخول</h2><div class="card"><dl><dt>اسم المستخدم</dt><dd id="ku"></dd><dt>كلمة السر</dt><dd id="kp"></dd></dl></div>
-<p>انسخها وابعتها للطالب دلوقتي. كلمة السر مش هتظهر تاني، ولو ضاعت اعمل له واحدة جديدة.</p><div class="act"><button class="go" id="cp">نسخ</button><button data-x>تم</button></div></dialog>
+<p>انسخها وابعتها لصاحب الحساب دلوقتي. كلمة السر مش هتظهر تاني، ولو ضاعت اعمل له واحدة جديدة.</p><div class="act"><button class="go" id="cp">نسخ</button><button data-x>تم</button></div></dialog>
 <script>
 {
 const $=i=>document.getElementById(i);
 const api=async(u,m="GET",b)=>{let r;try{r=await fetch("api/"+u,{method:m,headers:b?{"Content-Type":"application/json"}:{},body:b?JSON.stringify(b):undefined})}catch(e){throw Error("مفيش اتصال بالسيرفر. جرب تاني.")}
   const j=await r.json().catch(()=>({}));if(r.status===401&&u!=="login")location.replace("login.html");if(!r.ok)throw Error(j.error||"حصل خطأ. جرب تاني.");return j};
-let L=[],id=null;
+let L=[],T=[],id=null,K="students";const P=()=>K==="parents";
 const el=(t,x,c)=>{const e=document.createElement(t);if(x!=null)e.textContent=x;if(c)e.className=c;return e};
-function draw(){const q=$("q").value.trim().toLowerCase(),R=L.filter(s=>(s.name+" "+s.username).toLowerCase().includes(q));$("c").textContent=`الطلبة (${L.length})`;
-  $("l").replaceChildren(...R.map(s=>{const r=el("div",null,"row st"+(s.active?"":" off")),i=el("div"),b=el("button","تعديل");i.append(el("b",s.name),el("span",s.username+"، "+(!s.active?"موقوف":s.lastLogin?"آخر دخول "+new Date(s.lastLogin).toLocaleDateString("ar-EG-u-nu-latn"):"لسه ما دخلش"),"m"));b.onclick=()=>open(s);r.append(i,b);return r}));
-  if(!R.length)$("l").append(el("p",L.length?"مفيش طالب بالاسم ده.":"ضيف أول طالب، وحدد له اسم مستخدم وكلمة سر."))}
-async function load(){try{L=await api("students");$("m").textContent="";draw()}catch(x){$("m").textContent=x.message}}
+function draw(){const q=$("q").value.trim().toLowerCase(),R=L.filter(s=>(s.name+" "+s.username).toLowerCase().includes(q));$("c").textContent=`${P()?"أولياء الأمور":"الطلبة"} (${L.length})`;$("new").textContent=P()?"إضافة ولي أمر":"إضافة طالب";document.querySelectorAll("[data-k]").forEach(b=>b.classList.toggle("on",b.dataset.k===K));
+  $("l").replaceChildren(...R.map(s=>{const r=el("div",null,"row st"+(s.active?"":" off")),i=el("div"),b=el("button","تعديل");i.append(el("b",s.name),el("span",s.username+"، "+(!s.active?"موقوف":s.lastLogin?"آخر دخول "+new Date(s.lastLogin).toLocaleDateString("ar-EG-u-nu-latn"):"لسه ما دخلش")+(P()?"، أولاده: "+(T.filter(t=>s.children.includes(t.id)).map(t=>t.name).join("، ")||"مفيش"):""),"m"));b.onclick=()=>open(s);r.append(i,b);return r}));
+  if(!R.length)$("l").append(el("p",L.length?"مفيش حد بالاسم ده.":P()?"ضيف بابا أو ماما واربطهم بأولادهم.":"ضيف أول طالب، وحدد له اسم مستخدم وكلمة سر."))}
+async function load(){try{const k=K;T=await api("students");const r=k==="parents"?await api(k):T;if(k!==K)return;L=r;$("m").textContent="";draw()}catch(x){$("m").textContent=x.message}}
 const gen=()=>{const A="abcdefghjkmnpqrstuvwxyz23456789";let o="";while(o.length<10){const v=crypto.getRandomValues(new Uint8Array(1))[0];if(v<248)o+=A[v%31]}return o};
-function open(s){id=s?.id||null;$("t").textContent=s?"تعديل "+s.name:"طالب جديد";$("n").value=s?.name||"";$("u").value=s?.username||"";$("p").value=s?"":gen();$("p").required=!s;
-  $("pl").textContent=s?"كلمة سر جديدة، سيبها فاضية لو مش هتتغير":"كلمة السر";$("a").checked=s?s.active:true;$("del").hidden=!s;$("del").textContent="حذف";$("e").textContent="";$("d").showModal()}
+function open(s){id=s?.id||null;$("t").textContent=s?"تعديل "+s.name:P()?"ولي أمر جديد":"طالب جديد";$("n").value=s?.name||"";$("u").value=s?.username||"";$("p").value=s?"":gen();$("p").required=!s;
+  $("pl").textContent=s?"كلمة سر جديدة، سيبها فاضية لو مش هتتغير":"كلمة السر";$("a").checked=s?s.active:true;$("kb").hidden=!P();$("kd").replaceChildren(...T.map(t=>{const l=el("label"),i=el("input");i.type="checkbox";i.value=t.id;i.checked=!!s?.children?.includes(t.id);l.append(i,t.name+" ("+t.username+")");return l}));$("del").hidden=!s;$("del").textContent="حذف";$("e").textContent="";$("d").showModal()}
 $("new").onclick=()=>open();$("q").oninput=draw;$("gen").onclick=()=>$("p").value=gen();
 document.querySelectorAll("[data-x]").forEach(b=>b.onclick=()=>b.closest("dialog").close());
 $("f").onsubmit=async e=>{e.preventDefault();const p=$("p").value,u=$("u").value.trim().toLowerCase();
-  try{await api("students"+(id?"/"+id:""),id?"PUT":"POST",{name:$("n").value,username:u,password:p,active:$("a").checked});$("d").close();await load();
+  try{await api(K+(id?"/"+id:""),id?"PUT":"POST",{children:[...$("kd").querySelectorAll(":checked")].map(i=>i.value),name:$("n").value,username:u,password:p,active:$("a").checked});$("d").close();await load();
     if(p){$("ku").textContent=u;$("kp").textContent=p;$("cp").textContent="نسخ";$("k").showModal()}}catch(x){$("e").textContent=x.message}};
 $("k").onclose=()=>{$("kp").textContent=""};
 $("cp").onclick=async()=>{try{await navigator.clipboard.writeText(`منظم الطالب\n${new URL("login.html",location)}\nاسم المستخدم: ${$("ku").textContent}\nكلمة السر: ${$("kp").textContent}`);$("cp").textContent="اتنسخ"}catch(x){$("cp").textContent="انسخها يدوي"}};
-$("del").onclick=async()=>{if($("del").textContent==="حذف"){$("del").textContent="اضغط تاني لحذف الطالب وكل بياناته";return}
-  try{await api("students/"+id,"DELETE");$("d").close();load()}catch(x){$("e").textContent=x.message}};
+$("del").onclick=async()=>{if($("del").textContent==="حذف"){$("del").textContent="اضغط تاني لحذف الحساب وكل بياناته";return}
+  try{await api(K+"/"+id,"DELETE");$("d").close();load()}catch(x){$("e").textContent=x.message}};
+document.querySelectorAll("[data-k]").forEach(b=>b.onclick=()=>{K=b.dataset.k;L=[];$("q").value="";draw();load()});
 load();
 }
 </script>

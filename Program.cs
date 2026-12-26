@@ -10,7 +10,8 @@ builder.WebHost.ConfigureKestrel(o => o.Limits.MaxRequestBodySize = 64 * 1024);
 var app = builder.Build();
 
 const string Cookie = "sp_session";
-string[] cols = ["slots", "done", "exams", "rewards", "claims"];
+string[] cols = ["slots", "done", "exams", "rewards", "claims", "profile", "money", "friends"];
+string[] kinds = ["track", "out", "home", "ok", "sos"];
 var dir = builder.Configuration["DataDir"] ?? Path.Combine(app.Environment.ContentRootPath, "App_Data");
 Directory.CreateDirectory(dir);
 var cs = new SqliteConnectionStringBuilder { DataSource = Path.Combine(dir, "planner.db"), ForeignKeys = true, DefaultTimeout = 15 }.ToString();
@@ -31,6 +32,11 @@ using (var c = Open())
             Role TEXT NOT NULL, Active INTEGER NOT NULL DEFAULT 1, Ver INTEGER NOT NULL DEFAULT 1, Created TEXT NOT NULL, LastLogin TEXT);
         CREATE TABLE IF NOT EXISTS Docs(UserId TEXT NOT NULL REFERENCES Users(Id) ON DELETE CASCADE, Col TEXT NOT NULL, Id TEXT NOT NULL, Data TEXT NOT NULL,
             PRIMARY KEY(UserId, Col, Id));
+        CREATE TABLE IF NOT EXISTS Links(ParentId TEXT NOT NULL REFERENCES Users(Id) ON DELETE CASCADE, StudentId TEXT NOT NULL REFERENCES Users(Id) ON DELETE CASCADE,
+            PRIMARY KEY(ParentId, StudentId));
+        CREATE TABLE IF NOT EXISTS Locs(Id INTEGER PRIMARY KEY AUTOINCREMENT, UserId TEXT NOT NULL REFERENCES Users(Id) ON DELETE CASCADE, At TEXT NOT NULL,
+            Kind TEXT NOT NULL, Lat REAL, Lng REAL, Acc REAL, SeenBy TEXT);
+        CREATE INDEX IF NOT EXISTS LocsUser ON Locs(UserId, Id);
         CREATE TABLE IF NOT EXISTS Meta(K TEXT PRIMARY KEY, V TEXT NOT NULL);").ExecuteNonQuery();
     // مفتاح توقيع الجلسات: عشوائي ويتعمل مرة واحدة
     Cmd(c, "INSERT OR IGNORE INTO Meta VALUES('key',$v)", ("$v", Convert.ToBase64String(RandomNumberGenerator.GetBytes(32)))).ExecuteNonQuery();
@@ -92,7 +98,10 @@ app.Use(async (x, next) =>
         {
             var me = Me(x);
             if (me is null) { await Err(401, "سجّل دخولك الأول.").ExecuteAsync(x); return; }
-            if (x.Request.Path.StartsWithSegments("/api/students") && me.Role != "admin") { await Err(403, "الصفحة دي للمدير بس.").ExecuteAsync(x); return; }
+            var need = x.Request.Path.StartsWithSegments("/api/students") || x.Request.Path.StartsWithSegments("/api/parents") ? "admin"
+                : x.Request.Path.StartsWithSegments("/api/children") ? "parent"
+                : x.Request.Path.StartsWithSegments("/api/data") || x.Request.Path.StartsWithSegments("/api/loc") || x.Request.Path.StartsWithSegments("/api/family") ? "student" : null;
+            if (need is not null && me.Role != need) { await Err(403, "الصفحة دي مش لحسابك.").ExecuteAsync(x); return; }
             x.Items["me"] = me;
         }
     }
@@ -149,39 +158,96 @@ app.MapPost("/api/password", (HttpContext x, JsonElement b) =>
     return Results.Json(new { ok = true });
 });
 
-// إدارة الطلبة (المدير بس)
-app.MapGet("/api/students", () =>
+// إدارة الطلبة وأولياء الأمور (المدير بس)
+foreach (var (path, role) in new[] { ("/api/students", "student"), ("/api/parents", "parent") })
 {
-    var l = new List<object>(); using var c = Open();
-    using var r = Cmd(c, "SELECT Id,Username,Name,Active,LastLogin FROM Users WHERE Role='student' ORDER BY Name").ExecuteReader();
-    while (r.Read()) l.Add(new { id = r.GetString(0), username = r.GetString(1), name = r.GetString(2), active = r.GetInt64(3) == 1, lastLogin = r.IsDBNull(4) ? null : r.GetString(4) });
-    return Results.Json(l);
-});
-app.MapPost("/api/students", (JsonElement b) => Save(null, b));
-app.MapPut("/api/students/{id}", (string id, JsonElement b) => Save(id, b));
-IResult Save(string? id, JsonElement b)
+    app.MapGet(path, () =>
+    {
+        var l = new List<object>(); using var c = Open();
+        using var r = Cmd(c, "SELECT Id,Username,Name,Active,LastLogin,(SELECT GROUP_CONCAT(StudentId) FROM Links WHERE ParentId=Users.Id) FROM Users WHERE Role=$r ORDER BY Name", ("$r", role)).ExecuteReader();
+        while (r.Read()) l.Add(new { id = r.GetString(0), username = r.GetString(1), name = r.GetString(2), active = r.GetInt64(3) == 1, lastLogin = r.IsDBNull(4) ? null : r.GetString(4), children = r.IsDBNull(5) ? [] : r.GetString(5).Split(',') });
+        return Results.Json(l);
+    });
+    app.MapPost(path, (JsonElement b) => Save(null, b, role));
+    app.MapPut(path + "/{id}", (string id, JsonElement b) => Save(id, b, role));
+    app.MapDelete(path + "/{id}", (string id) =>
+    {
+        using var c = Open();
+        return Cmd(c, "DELETE FROM Users WHERE Id=$i AND Role=$r", ("$i", id), ("$r", role)).ExecuteNonQuery() == 0 ? Err(404, "الحساب ده مش موجود.") : Results.Json(new { ok = true });
+    });
+}
+IResult Save(string? id, JsonElement b, string role)
 {
     var name = Str(b, "name").Trim(); var u = Str(b, "username").Trim().ToLowerInvariant(); var p = Str(b, "password");
     var active = !(b.TryGetProperty("active", out var a) && a.ValueKind == JsonValueKind.False);
-    if (name.Length is 0 or > 80) return Err(400, "اكتب اسم الطالب.");
+    if (name.Length is 0 or > 80) return Err(400, "اكتب الاسم.");
     if (!Regex.IsMatch(u, @"^[\p{L}\p{N}._-]{3,30}\z")) return Err(400, "اسم المستخدم من 3 إلى 30 حرف أو رقم، من غير مسافات.");
     if ((id is null || p != "") && !GoodPw(p)) return Err(400, "كلمة السر لازم تكون 8 حروف أو أكتر.");
-    using var c = Open();
+    var kids = role == "parent" && b.TryGetProperty("children", out var k) && k.ValueKind == JsonValueKind.Array ? k.EnumerateArray().Where(e => e.ValueKind == JsonValueKind.String).Select(e => e.GetString()!).Distinct().Take(20).ToList() : [];
+    if (role == "parent" && kids.Count == 0) return Err(400, "اختار الطالب اللي تبعه الحساب ده.");
+    using var c = Open(); using var tx = c.BeginTransaction();
+    int Run(string sql, params (string, object?)[] ps) { using var q = Cmd(c, sql, ps); q.Transaction = tx; return q.ExecuteNonQuery(); }
     try
     {
         if (id is null)
-            Cmd(c, "INSERT INTO Users(Id,Username,Name,Hash,Role,Active,Created) VALUES($i,$u,$n,$h,'student',$a,$t)", ("$i", id = NewId()), ("$u", u), ("$n", name), ("$h", HashPw(p)), ("$a", active ? 1 : 0), ("$t", Now())).ExecuteNonQuery();
-        // تغيير كلمة السر أو الإيقاف بيخرّج الطالب من كل الأجهزة
-        else if (Cmd(c, "UPDATE Users SET Username=$u, Name=$n, Hash=COALESCE($h,Hash), Ver=Ver+CASE WHEN $h IS NOT NULL OR $a=0 THEN 1 ELSE 0 END, Active=$a WHERE Id=$i AND Role='student'",
-            ("$i", id), ("$u", u), ("$n", name), ("$h", p == "" ? null : HashPw(p)), ("$a", active ? 1 : 0)).ExecuteNonQuery() == 0) return Err(404, "الطالب ده مش موجود.");
+            Run("INSERT INTO Users(Id,Username,Name,Hash,Role,Active,Created) VALUES($i,$u,$n,$h,$r,$a,$t)", ("$i", id = NewId()), ("$u", u), ("$n", name), ("$h", HashPw(p)), ("$r", role), ("$a", active ? 1 : 0), ("$t", Now()));
+        // تغيير كلمة السر أو الإيقاف بيخرّج صاحب الحساب من كل الأجهزة
+        else if (Run("UPDATE Users SET Username=$u, Name=$n, Hash=COALESCE($h,Hash), Ver=Ver+CASE WHEN $h IS NOT NULL OR $a=0 THEN 1 ELSE 0 END, Active=$a WHERE Id=$i AND Role=$r",
+            ("$i", id), ("$u", u), ("$n", name), ("$h", p == "" ? null : HashPw(p)), ("$a", active ? 1 : 0), ("$r", role)) == 0) return Err(404, "الحساب ده مش موجود.");
+        if (role == "parent")
+        {
+            Run("DELETE FROM Links WHERE ParentId=$p", ("$p", id));
+            foreach (var s in kids) Run("INSERT INTO Links SELECT $p,Id FROM Users WHERE Id=$s AND Role='student'", ("$p", id), ("$s", s));
+        }
+        tx.Commit();
     }
     catch (SqliteException e) when (e.SqliteErrorCode == 19) { return Err(409, "اسم المستخدم ده موجود قبل كده."); }
     return Results.Json(new { id });
 }
-app.MapDelete("/api/students/{id}", (string id) =>
+
+// مكان الطالب: هو اللي بيبعته من جهازه، وبيتمسح بعد 7 أيام
+app.MapPost("/api/loc", (HttpContext x, JsonElement b) =>
+{
+    var kind = Str(b, "kind"); var me = Cur(x);
+    if (!kinds.Contains(kind)) return Err(400, "البيانات مش مظبوطة.");
+    double? Num(string k, double max) => b.TryGetProperty(k, out var v) && v.ValueKind == JsonValueKind.Number && v.TryGetDouble(out var d) && Math.Abs(d) <= max ? d : null;
+    double? lat = Num("lat", 90), lng = Num("lng", 180);
+    if (lat is null || lng is null) { lat = lng = null; if (kind is "track") return Err(400, "المكان ناقص."); }
+    using var c = Open();
+    if (kind != "sos" && (long)Cmd(c, "SELECT COUNT(*) FROM Locs WHERE UserId=$u AND At>$t", ("$u", me.Id), ("$t", DateTime.UtcNow.AddMinutes(-10).ToString("yyyy-MM-ddTHH:mm:ssZ"))).ExecuteScalar()! > 60) return Err(429, "استنى شوية وجرب تاني.");
+    var id = (long)Cmd(c, "INSERT INTO Locs(UserId,At,Kind,Lat,Lng,Acc) VALUES($u,$t,$k,$a,$o,$c) RETURNING Id", ("$u", me.Id), ("$t", Now()), ("$k", kind), ("$a", lat), ("$o", lng), ("$c", Num("acc", 1e7))).ExecuteScalar()!;
+    Cmd(c, "DELETE FROM Locs WHERE At<$t", ("$t", DateTime.UtcNow.AddDays(-7).ToString("yyyy-MM-ddTHH:mm:ssZ"))).ExecuteNonQuery();
+    return Results.Json(new { id });
+});
+// الطالب يعرف مين يقدر يشوف مكانه، وهل حد شاف آخر استغاثة
+app.MapGet("/api/family", (HttpContext x) =>
+{
+    var l = new List<string>(); using var c = Open();
+    using (var r = Cmd(c, "SELECT u.Name FROM Links l JOIN Users u ON u.Id=l.ParentId AND u.Active=1 WHERE l.StudentId=$s ORDER BY u.Name", ("$s", Cur(x).Id)).ExecuteReader()) while (r.Read()) l.Add(r.GetString(0));
+    var seen = Cmd(c, "SELECT SeenBy FROM Locs WHERE UserId=$s AND Kind='sos' ORDER BY Id DESC LIMIT 1", ("$s", Cur(x).Id)).ExecuteScalar() as string;
+    return Results.Json(new { parents = l, sosSeen = seen });
+});
+// ولي الأمر: أولاده المربوطين بحسابه بس
+app.MapGet("/api/children", (HttpContext x) =>
+{
+    var l = new List<object>(); using var c = Open(); var kids = new List<(string id, string name)>();
+    using (var r = Cmd(c, "SELECT u.Id,u.Name FROM Links l JOIN Users u ON u.Id=l.StudentId WHERE l.ParentId=$p ORDER BY u.Name", ("$p", Cur(x).Id)).ExecuteReader()) while (r.Read()) kids.Add((r.GetString(0), r.GetString(1)));
+    foreach (var k in kids)
+    {
+        var locs = new List<object>(); var friends = new List<JsonElement>(); JsonElement? av = null;
+        using (var r = Cmd(c, "SELECT Id,At,Kind,Lat,Lng,Acc,SeenBy FROM Locs WHERE UserId=$s ORDER BY Id DESC LIMIT 60", ("$s", k.id)).ExecuteReader())
+            while (r.Read()) locs.Add(new { id = r.GetInt64(0), at = r.GetString(1), kind = r.GetString(2), lat = r.IsDBNull(3) ? (double?)null : r.GetDouble(3), lng = r.IsDBNull(4) ? (double?)null : r.GetDouble(4), acc = r.IsDBNull(5) ? (double?)null : r.GetDouble(5), seenBy = r.IsDBNull(6) ? null : r.GetString(6) });
+        using (var r = Cmd(c, "SELECT Col,Data FROM Docs WHERE UserId=$s AND (Col='friends' OR (Col='profile' AND Id='me'))", ("$s", k.id)).ExecuteReader())
+            while (r.Read()) { var d = JsonSerializer.Deserialize<JsonElement>(r.GetString(1)); if (r.GetString(0) == "friends") friends.Add(d); else av = d; }
+        l.Add(new { k.id, k.name, avatar = av, locs, friends });
+    }
+    return Results.Json(l);
+});
+app.MapPost("/api/children/{id}/seen", (HttpContext x, string id) =>
 {
     using var c = Open();
-    return Cmd(c, "DELETE FROM Users WHERE Id=$i AND Role='student'", ("$i", id)).ExecuteNonQuery() == 0 ? Err(404, "الطالب ده مش موجود.") : Results.Json(new { ok = true });
+    Cmd(c, "UPDATE Locs SET SeenBy=$n WHERE UserId=$s AND Kind='sos' AND SeenBy IS NULL AND EXISTS(SELECT 1 FROM Links WHERE ParentId=$p AND StudentId=$s)", ("$n", Cur(x).Name), ("$s", id), ("$p", Cur(x).Id)).ExecuteNonQuery();
+    return Results.Json(new { ok = true });
 });
 
 // بيانات الطالب نفسه: رقم الحساب بييجي من الجلسة، مش من الطلب

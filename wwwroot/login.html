@@ -24,27 +24,29 @@ input,select{width:100%;min-height:44px;font-size:16px;background:var(--bg);bord
 label{display:block;font-size:14px;font-weight:600;margin:12px 0 4px}
 .two{display:grid;grid-template-columns:1fr 1fr;gap:0 12px}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
-header{background:var(--main);color:#fff;padding:16px 0}h1{font-size:27px}header a{color:#fff;font-size:14px;padding:10px 0}
+header{background:var(--main);color:#fff;padding:16px 0}h1{font-size:27px}header{background:#ffd23f!important;color:#1b1f4b!important;border-bottom:4px solid #1b1f4b;text-align:center}.gang{display:flex;justify-content:center;gap:4px}.gang svg{width:31%;max-width:130px;margin-bottom:-4px}header a{color:#fff;font-size:14px;padding:10px 0}
 main{padding-top:20px!important;padding-bottom:48px!important}.warn{color:var(--bad);font-size:14px;font-weight:600;margin:12px 0}.warn.ok{color:var(--ink)}
 form .go{margin-top:4px}.nar{max-width:420px}
 </style>
 </head>
 <body>
-<header><div class="w nar"><h1>منظم الطالب</h1></div></header>
+<header><div class="w nar"><div class="gang" id="g"></div><h1>منظم الطالب</h1><p>إزيك يا نجم! يلا ندخل ونكسّر الدنيا.</p></div></header>
 <main class="w nar"><h2 id="t">تسجيل الدخول</h2><p id="h" hidden>أول مرة تفتح البرنامج: اختار اسم مستخدم وكلمة سر للمدير، واحفظهم عندك.</p><form id="f">
 <label for="u">اسم المستخدم</label><input id="u" autocomplete="username" autocapitalize="none" required>
 <label for="p" id="pl">كلمة السر</label><input id="p" type="password" autocomplete="current-password" required>
 <p class="warn" id="e" role="alert"></p><button class="go" id="b">دخول</button></form>
 <p class="m" id="fg" style="margin-top:16px">نسيت كلمة السر؟ اطلب من المدير يعمل لك واحدة جديدة.</p></main>
+<script src="art.js"></script>
 <script>
 {
+document.getElementById("g").innerHTML=[{k:"basket",h:"spiky",s:1},{k:"hero",g:"g",h:"pony"},{k:"gamer",h:"curly",s:2}].map(a=>ART.avatar(a,"wow")).join("");
 const $=i=>document.getElementById(i);
 const api=async(u,m="GET",b)=>{let r;try{r=await fetch("api/"+u,{method:m,headers:b?{"Content-Type":"application/json"}:{},body:b?JSON.stringify(b):undefined})}catch(e){throw Error("مفيش اتصال بالسيرفر. جرب تاني.")}
   const j=await r.json().catch(()=>({}));if(r.status===401&&u!=="login")location.replace("login.html");if(!r.ok)throw Error(j.error||"حصل خطأ. جرب تاني.");return j};
 let mode="login";
 api("setup").then(r=>{if(!r.needed)return;mode="setup";$("t").textContent="إنشاء حساب المدير";$("h").hidden=false;$("fg").hidden=true;$("b").textContent="إنشاء الحساب";$("u").value||="admin";$("pl").textContent="كلمة السر، 8 حروف أو أكتر";$("p").autocomplete="new-password"}).catch(x=>$("e").textContent=x.message);
 $("f").onsubmit=async e=>{e.preventDefault();$("e").textContent="";const b=e.submitter||$("f").querySelector("button");b.disabled=true;
-  try{const r=await api(mode,"POST",{username:$("u").value,password:$("p").value});location.replace(r.role==="admin"?"admin.html":"./")}catch(x){$("e").textContent=x.message}b.disabled=false};
+  try{const r=await api(mode,"POST",{username:$("u").value,password:$("p").value});location.replace(({admin:"admin.html",parent:"parent.html"})[r.role]||"./")}catch(x){$("e").textContent=x.message}b.disabled=false};
 }
 </script>
 </body>

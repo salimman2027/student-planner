@@ -6,264 +6,245 @@
 <title>منظم الطالب</title>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Baloo+Bhaijaan+2:wght@700&family=Readex+Pro:wght@400;600&display=swap">
 <style>
-:root{color-scheme:light dark;--bg:light-dark(#fff,#0f1630);--ink:light-dark(#151b33,#eef1fb);--mute:light-dark(#555d78,#aeb7d4);--line:light-dark(#d3d8e6,#38426a);--main:light-dark(#1f47c8,#2a50cc);--link:light-dark(#1f47c8,#9db5ff);
---school:light-dark(#dbe5ff,#223672);--lesson:light-dark(#ffe0cc,#66371c);--study:light-dark(#d3f1df,#17523a);--rest:light-dark(#fbdcea,#5e2744);--bad:light-dark(#b3261e,#ff9d94)}
-:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+:root{color-scheme:light dark;--bg:light-dark(#fff,#141a3d);--ink:light-dark(#1b1f4b,#f2f4ff);--mute:light-dark(#555b80,#b9c0e6);--line:light-dark(#1b1f4b,#8f98cf);--soft:light-dark(#eef0f8,#232b5c);--bad:light-dark(#c01f35,#ff9aa5);--d:#1b1f4b}
 *{box-sizing:border-box;min-width:0}
-body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 "Readex Pro","Segoe UI",Tahoma,sans-serif;overflow-x:clip;font-variant-numeric:tabular-nums}
-h1,h2,h3,.big{font-family:"Baloo Bhaijaan 2","Readex Pro",Tahoma,sans-serif;line-height:1.3;margin:0}
-h2{font-size:23px}h3{font-size:19px}p{margin:0}
-button,input,select,textarea{font:inherit;color:inherit}
-button{cursor:pointer;min-height:44px;border:1px solid var(--line);background:var(--bg);border-radius:10px;padding:6px 14px}
-.go{background:var(--main);color:#fff;border-color:var(--main);font-weight:600}
-button:disabled{opacity:.55;cursor:default}[hidden]{display:none!important}
-:focus-visible{outline:3px solid #ffb800;outline-offset:2px}
-.w{max-width:760px;margin:auto;padding:0 16px}.m{color:var(--mute);font-size:14px}
-.row{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
-input,select{width:100%;min-height:44px;font-size:16px;background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:8px 12px}
-label{display:block;font-size:14px;font-weight:600;margin:12px 0 4px}
-.two{display:grid;grid-template-columns:1fr 1fr;gap:0 12px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 "Readex Pro","Segoe UI",Tahoma,sans-serif;overflow-x:clip;font-variant-numeric:tabular-nums;padding-bottom:96px}
+h1,h2,h3,.big{font-family:"Baloo Bhaijaan 2","Readex Pro",Tahoma,sans-serif;line-height:1.3;margin:0}h2{font-size:24px}h3{font-size:19px}p{margin:0}
+button,input,select,.btn{font:inherit;color:inherit}
+button,.btn{cursor:pointer;min-height:46px;border:3px solid var(--line);background:var(--bg);border-radius:14px;padding:6px 14px;font-weight:600;text-decoration:none;display:inline-flex;align-items:center;justify-content:center;gap:6px}
+.go{background:#ffd23f;color:var(--d);border-color:var(--d)}.red{background:#d3202f;color:#fff;border-color:var(--d)}.grn{background:#5fe08f;color:var(--d);border-color:var(--d)}
+button:disabled{opacity:.5;cursor:default}[hidden]{display:none!important}:focus-visible{outline:4px solid #ff7a1a;outline-offset:2px}
+.w{max-width:760px;margin:auto;padding:0 16px}.m{color:var(--mute);font-size:14px}.row{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+input,select{width:100%;min-height:46px;font-size:16px;background:var(--bg);border:2px solid var(--line);border-radius:12px;padding:8px 12px}
+label,.lab{display:block;font-size:14px;font-weight:600;margin:12px 0 4px}.star{width:22px;height:22px;vertical-align:-4px}.pic{width:26px;height:26px;flex:none}
+.warn{color:var(--bad);font-size:14px;font-weight:600;margin:8px 0}.box{border:3px solid var(--line);border-radius:18px;padding:16px;margin-bottom:14px}
+.bar{height:16px;border:2px solid var(--line);border-radius:9px;background:var(--soft);overflow:hidden}.bar i{display:block;height:100%;background:#ffb800}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+
+header{background:#58ccff;color:var(--d);border-bottom:4px solid var(--d);position:relative;overflow:hidden}header.night{background:#5b6cf0}
+header::after{content:"";position:absolute;inset:auto -10% -46px;height:90px;border-radius:50% 50% 0 0;background:#4fd67d;border:4px solid var(--d)}header.night::after{background:#24a06a}
+header .w{position:relative;z-index:1}.sun{position:absolute;top:-34px;inset-inline-end:-30px;width:112px;height:112px;border-radius:50%;background:#ffd23f;border:4px solid var(--d)}.night .sun{background:#f2f4ff}
+.bar1{display:flex;gap:8px;align-items:center;padding-top:12px}.pill{background:#fff;border:3px solid var(--d);border-radius:14px;padding:2px 10px;font-weight:600;font-size:15px;color:var(--d);text-decoration:none;min-height:0}
+.hi{display:flex;align-items:flex-end;gap:10px;padding-top:8px}.hi button{background:none;border:0;padding:0;flex:none;width:132px}.hi .av{width:132px;display:block;animation:hop 2.6s ease-in-out infinite}@keyframes hop{50%{transform:translateY(-5px)}}
+.say{background:#fff;color:var(--d);border:3px solid var(--d);border-radius:18px;border-end-start-radius:2px;padding:10px 14px;margin-bottom:34px;flex:1;font-weight:600;line-height:1.5}
+#st{font-size:14px;color:var(--mute);padding-top:10px}#st:empty{display:none}#st.bad{color:var(--bad);font-weight:600}main{padding-top:16px!important}
+nav{position:fixed;inset:auto 0 0;z-index:5;background:var(--bg);border-top:4px solid var(--line);padding:5px 4px calc(5px + env(safe-area-inset-bottom))}
+nav div{max-width:760px;margin:auto;display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:2px}
+nav button{border:0;background:none;flex-direction:column;gap:1px;padding:5px 0;font-size:12px;border-radius:12px;white-space:nowrap}nav [aria-selected=true]{background:var(--c);color:var(--d)}
+
+.week{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px;margin-bottom:16px}.week button{padding:4px 0;font-size:13px;line-height:1.4;display:block;border-width:2px;font-weight:400}.week b{display:block;font-size:17px}.week .on{background:#ff7a1a;color:var(--d);border-color:var(--d)}.week .now b{text-decoration:underline;text-underline-offset:4px}
+.slot{display:grid;grid-template-columns:auto 1fr auto;gap:10px;align-items:center;border:3px solid var(--d);border-radius:18px;padding:8px 12px;margin-bottom:10px;color:var(--d)}
+.slot .ic{display:grid;place-items:center;width:44px;height:44px;border-radius:12px;background:#fff}.slot .t{background:none;border:0;padding:2px 0;display:block;text-align:start;line-height:1.4;font-weight:400}.slot .t b{display:block;font-size:17px}.slot .t span{font-size:13px}
+.school{background:#8cc4ff}.lesson{background:#ffb067}.study{background:#7be8a3}.rest{background:#ff9fcb}.live{outline:4px solid #ffb800}
+.tick{width:52px;height:52px;border-radius:50%;padding:0;background:#fff;border-color:var(--d)}.tick .star{width:34px;height:34px}.tick.ok{background:var(--d)}
+.focus{background:#ffd23f;color:var(--d);border:3px solid var(--d);border-radius:18px;padding:14px 16px;margin:14px 0}.pct{font-size:32px}
+.ex{display:grid;grid-template-columns:68px 1fr 78px;gap:10px;width:100%;border:0;background:none;padding:2px 0;font-size:14px;text-align:start;font-weight:400}.ex .bar i{background:#3b9dff}
+.tips{margin:8px 0 12px;padding-inline-start:20px}.tips li{margin-bottom:5px}
+.meds{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:12px;margin:12px 0 24px}.med{text-align:center;border:3px solid var(--line);border-radius:18px;padding:12px 8px;line-height:1.4}.medal{width:76px}
+.li{display:flex;align-items:center;gap:12px;border-bottom:2px solid var(--soft);padding:10px 0}.li .t{border:0;background:none;padding:2px 0;flex:1;display:block;text-align:start;font-weight:400}.li .ic{display:grid;place-items:center;width:46px;height:46px;border-radius:14px;flex:none;color:var(--d);border:2px solid var(--d);font-weight:600;font-size:20px}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:10px}.cash{border:3px solid var(--d);border-radius:18px;padding:12px 14px;color:var(--d)}.cash b{font-size:26px;display:block}
+.acts{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:14px 0}.acts button{padding:6px 4px;font-size:14px}
+.idc{border:4px solid var(--d);border-radius:22px;overflow:hidden;color:var(--d);background:#fff6cf;margin:12px 0}.idc header,.idh{background:#ff7a1a;padding:8px 16px;border-bottom:4px solid var(--d);display:flex;justify-content:space-between;align-items:center}
+.idb{display:grid;grid-template-columns:118px 1fr;gap:14px;padding:14px}.idb .av{background:#8fdcff;border:3px solid var(--d);border-radius:14px;padding-top:6px;width:118px;display:block}.idb dl{margin:0}.idb dt{font-size:13px;color:#555b80}.idb dd{margin:0 0 5px;font-weight:600;line-height:1.4;overflow-wrap:anywhere}
+.huge{width:100%;min-height:84px;font-size:21px;border-radius:22px;margin:12px 0;border-width:4px}
+dialog{width:min(480px,calc(100% - 20px));max-height:92dvh;overflow:auto;border:4px solid var(--d);border-radius:24px;background:var(--bg);color:var(--ink);padding:18px}dialog::backdrop{background:#0b0f33b3}
+.chips{display:flex;flex-wrap:wrap;gap:6px}.chips label{margin:0;font-weight:400;cursor:pointer}.chips input{position:absolute;opacity:0;width:1px;min-height:1px;height:1px}.chips span{display:flex;align-items:center;gap:6px;border:2px solid var(--line);border-radius:12px;padding:9px 12px}.chips input:checked+span{background:#ffd23f;color:var(--d);border-color:var(--d);font-weight:600}.chips input:focus-visible+span{outline:4px solid #ff7a1a}
+.act{display:flex;gap:8px;margin-top:16px;flex-wrap:wrap}.del{color:var(--bad);margin-inline-start:auto}
+.pickav{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin:8px 0}.pickav button{display:block;padding:4px 2px;font-size:12px;line-height:1.3;font-weight:400;color:var(--d);background:var(--k)}.pickav [aria-pressed=true]{outline:4px solid #ff7a1a;font-weight:600}
+.seg{display:flex;gap:6px;margin:6px 0}.seg button{flex:1;padding:4px}.seg [aria-pressed=true]{background:#ffd23f;color:var(--d);border-color:var(--d)}
+#toast{position:fixed;z-index:9;inset:auto 16px 104px;margin:auto;max-width:420px;background:#ffd23f;color:var(--d);border:4px solid var(--d);border-radius:18px;padding:12px 16px;font-weight:600;text-align:center;pointer-events:none;opacity:0;transform:translateY(20px);transition:.25s}#toast.on{opacity:1;transform:none}
+.cf{position:fixed;z-index:20;top:-20px;width:11px;height:16px;pointer-events:none;animation:fall 1.9s ease-in forwards}@keyframes fall{to{transform:translateY(105vh) rotate(700deg)}}
+#win{text-align:center}#win .medal{width:150px}
 </style>
 </head>
 <body>
-<style>
-header{background:var(--main);color:#fff;padding:16px 0 0}
-h1{font-size:29px}#acc{color:#fff;font-size:14px;display:inline-block;padding:4px 0}#pts{background:#ffd23f;color:#151b33;border-radius:10px;padding:4px 14px;font-weight:600;flex:none}
-nav{display:grid;grid-template-columns:repeat(3,1fr);gap:4px;margin-top:12px}
-nav button{background:none;color:#fff;border:0;border-radius:10px 10px 0 0;padding:8px 4px}
-nav [aria-selected=true]{background:var(--bg);color:var(--ink);font-weight:600}
-#st{font-size:14px;color:var(--mute);padding-top:10px}#st:empty{display:none}#st.bad{color:var(--bad);font-weight:600}
-main{padding-top:16px!important;padding-bottom:48px!important}
-</style>
-<header><div class="w"><a id="acc" href="account.html"><span id="who">حسابي</span></a><div class="row"><h1>منظم الطالب</h1><span id="pts">0 نقطة</span></div>
-<nav role="tablist"><button role="tab" data-tab="day">يومي</button><button role="tab" data-tab="exams">امتحاناتي</button><button role="tab" data-tab="gifts">مكافآتي</button></nav></div></header>
-<p id="st" class="w" role="status">جاري تحميل بياناتك…</p>
-<main class="w">
-<style>
-.week{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px;margin:0 0 16px}
-.week button{padding:5px 0;font-size:13px;line-height:1.45}.week b{display:block;font-size:17px}
-.week .on{background:var(--ink);color:var(--bg);border-color:var(--ink)}.week .now b{text-decoration:underline;text-underline-offset:4px}
-.bar{height:12px;border-radius:6px;background:var(--line);overflow:hidden;margin:8px 0 16px}.bar i{display:block;height:100%;background:#ffb800}
-.slot{display:grid;grid-template-columns:auto 1fr auto;gap:12px;align-items:center;border-radius:12px;padding:8px 14px;margin-bottom:8px}
-.slot time{font-size:14px;line-height:1.45}.slot .t{background:none;border:0;padding:4px 0;text-align:start;line-height:1.4}.slot .t b{display:block}.slot .t span{font-size:13px}
-.school{background:var(--school)}.lesson{background:var(--lesson)}.study{background:var(--study)}.rest{background:var(--rest)}
-.live{box-shadow:0 0 0 3px #ffb800}
-.tick{width:46px;height:46px;border-radius:50%;padding:0;font-size:14px;border:2px solid var(--ink)}.tick.ok{background:var(--ink);color:var(--bg)}
-.box{border:1px solid var(--line);border-radius:12px;padding:16px;margin-bottom:14px}
-.warn{color:var(--bad);font-size:14px;font-weight:600;margin:0 0 10px}
-.focus{background:#ffd23f;color:#151b33;border-radius:12px;padding:14px 16px;margin:14px 0}
-.pct{font-size:29px}
-.ex{display:grid;grid-template-columns:68px 1fr 78px;gap:10px;align-items:center;width:100%;border:0;background:none;padding:2px 0;font-size:14px;text-align:start}
-.ex .bar{margin:0}.ex .bar i{background:var(--link)}
-.tips{margin:8px 0 12px;padding-inline-start:20px}.tips li{margin-bottom:5px}
-.gift{border-bottom:1px solid var(--line);padding:12px 0;flex-wrap:nowrap}.gift .t{border:0;background:none;text-align:start;padding:4px 0;flex:1}
-</style>
-<section id="day"></section>
-<section id="setup" hidden><form id="fsetup" class="box">
-<h2>جهّز جدولك في دقيقة</h2><p class="m">اكتب موادك ومواعيدك، والبرنامج يوزع المذاكرة على الأسبوع ويسيب الجمعة راحة. كل حاجة تتعدل بعد كده.</p>
-<label for="s-sub">المواد، بينهم فاصلة</label><input id="s-sub" value="عربي، إنجليزي، رياضيات، علوم" required>
-<div class="two"><div><label for="s-a">المدرسة من</label><input id="s-a" type="time" value="08:00" required></div><div><label for="s-b">إلى</label><input id="s-b" type="time" value="14:00" required></div>
-<div><label for="s-c">بداية المذاكرة</label><input id="s-c" type="time" value="17:00" required></div><div><label for="s-n">جلسات في اليوم</label><select id="s-n"><option>1</option><option selected>2</option><option>3</option></select></div></div>
-<p class="m" style="margin:10px 0">الجلسة 45 دقيقة، وبين كل جلستين 15 دقيقة راحة. المدرسة من الأحد للخميس.</p>
-<p class="warn" id="s-e"></p><button class="go">اعمل الجدول</button> <button type="button" id="skip">هضيف مواعيدي بنفسي</button></form></section>
-<section id="exams" hidden></section>
-<section id="gifts" hidden></section>
-</main>
-<style>
-dialog{width:min(480px,calc(100% - 24px));max-height:92dvh;overflow:auto;border:0;border-radius:16px;background:var(--bg);color:var(--ink);padding:18px}
-dialog::backdrop{background:#0009}
-.chips{display:flex;flex-wrap:wrap;gap:6px}.chips label{margin:0;font-weight:400;cursor:pointer}
-.chips input{position:absolute;opacity:0;width:1px;min-height:1px;height:1px}
-.chips span{display:block;border:1px solid var(--line);border-radius:10px;padding:9px 12px}
-.chips input:checked+span{background:var(--main);color:#fff;border-color:var(--main)}.chips input:focus-visible+span{outline:3px solid #ffb800}
-.act{display:flex;gap:8px;margin-top:16px;flex-wrap:wrap}.del{color:var(--bad);margin-inline-start:auto}
-</style>
+<header id="hd"><span class="sun"></span><div class="w"><div class="bar1"><span class="pill" id="pts"></span><span class="pill" id="lvl"></span><a class="pill" href="account.html">حسابي</a></div>
+<div class="hi"><button id="me" aria-label="غيّر شخصيتك"></button><p class="say" id="say"></p></div></div></header>
+<p id="st" class="w" role="status">ثواني بنجيب حاجتك…</p>
+<main class="w" id="main"></main>
+<nav role="tablist" aria-label="الأقسام"><div id="tabs"></div></nav>
+<div id="toast" role="status"></div>
 <datalist id="subs"></datalist>
-<dialog id="dslot"><form><h2>ميعاد</h2>
-<label for="l-type">النوع</label><select id="l-type"><option value="study">مذاكرة</option><option value="lesson">درس</option><option value="school">مدرسة</option><option value="rest">راحة أو نشاط</option></select>
-<label for="l-title">المادة أو الاسم</label><input id="l-title" list="subs" maxlength="60" required>
-<div class="two"><div><label for="l-from">من</label><input id="l-from" type="time" required></div><div><label for="l-to">إلى</label><input id="l-to" type="time" required></div></div>
-<label>الأيام</label><div class="chips" id="l-days"></div>
-<p class="warn" id="l-e"></p><div class="act"><button class="go">حفظ</button><button type="button" data-x>إلغاء</button><button type="button" class="del">حذف</button></div></form></dialog>
-<dialog id="dexam"><form><h2>نتيجة امتحان</h2>
-<label for="e-sub">المادة</label><input id="e-sub" list="subs" maxlength="60" required>
-<label for="e-month">الشهر</label><select id="e-month"></select>
-<div class="two"><div><label for="e-score">درجتك</label><input id="e-score" inputmode="decimal" required></div><div><label for="e-max">الدرجة النهائية</label><input id="e-max" inputmode="decimal" required></div></div>
-<label>إيه اللي ضيّع الدرجات؟ اختار كل اللي ينطبق</label><div class="chips" id="e-why"></div>
-<p class="warn" id="e-e"></p><div class="act"><button class="go">حفظ</button><button type="button" data-x>إلغاء</button><button type="button" class="del">حذف</button></div></form></dialog>
-<dialog id="dgift"><form><h2>مكافأة</h2>
-<label for="g-title">المكافأة</label><input id="g-title" maxlength="60" required>
-<label for="g-cost">بكام نقطة؟</label><input id="g-cost" inputmode="numeric" required>
-<p class="warn" id="g-e"></p><div class="act"><button class="go">حفظ</button><button type="button" data-x>إلغاء</button><button type="button" class="del">حذف</button></div></form></dialog>
-<script>
-/* الحفظ على السيرفر في حساب الطالب */
-{
-const subs={};let data=null;
-const call=async(u,o)=>{const r=await fetch(u,o);if(r.status===401){location.replace("login.html");await new Promise(()=>{})}if(!r.ok)throw Error(r.status);return r.json()};
-const fire=c=>(subs[c]||[]).forEach(f=>f({metadata:{fromCache:false},docs:Object.entries(data[c]||{}).map(([id,v])=>({id,data:()=>v}))}));
-const db={collection:c=>({onSnapshot:f=>{(subs[c]??=[]).push(f);setTimeout(()=>fire(c))}}),
-  doc:p=>{const[c,id]=p.split("/");return{
-    set:async v=>{await call("api/data/"+p,{method:"PUT",headers:{"Content-Type":"application/json"},body:JSON.stringify(v)});data[c][id]=v},
-    delete:async()=>{await call("api/data/"+p,{method:"DELETE"});delete data[c][id]}}}};
-const load=async()=>{const m=await call("api/me");if(m.role==="admin"){location.replace("admin.html");await new Promise(()=>{})}
-  document.getElementById("who").textContent=m.name;data=await call("api/data");return db};
-window.claude={use:load};
-}
-</script>
+<dialog id="dlg"></dialog><dialog id="win"></dialog>
+<script src="art.js"></script>
 <script>
 {
-const $=i=>document.getElementById(i),p2=n=>String(n).padStart(2,"0");
-const esc=s=>String(s??"").replace(/[&<>"']/g,c=>"&#"+c.charCodeAt(0)+";");
-const DN=["أحد","اتنين","تلات","أربع","خميس","جمعة","سبت"],ORDER=[6,0,1,2,3,4,5];
-const MN=["يناير","فبراير","مارس","أبريل","مايو","يونيو","يوليو","أغسطس","سبتمبر","أكتوبر","نوفمبر","ديسمبر"];
-const TYPE={study:["مذاكرة",10],lesson:["درس",5],school:["مدرسة",5],rest:["راحة",0]};
-const WHY={
- fhm:["ما فهمتش الدرس","ارجع لشرح الدرس من الأول، واسأل المدرس في الحتة اللي وقفت عندها قبل ما تحل."],
- nsy:["نسيت اللي ذاكرته","راجع الدرس بعد يوم، وبعد 3 أيام، وبعد أسبوع، وسمّع لنفسك من غير ما تبص في الكتاب."],
- hal:["ما حليتش تمارين كفاية","خلّي نص وقت المادة حل أسئلة وامتحانات سابقة، وصحح لنفسك."],
- skt:["غلطات سرعة وتركيز","سيب آخر 10 دقايق للمراجعة، واعمل كشكول تكتب فيه الغلطات اللي بتتكرر."],
- wkt:["الوقت ما كفّاش","حل امتحان كامل بالساعة كل أسبوع، وابدأ بالأسئلة السهلة."],
- qrb:["ذاكرت متأخر","قسّم المادة على الأسبوع كله، وابدأ مراجعة الامتحان قبله بأسبوع."]};
-const add=(d,n)=>new Date(d.getFullYear(),d.getMonth(),d.getDate()+n),iso=d=>`${d.getFullYear()}-${p2(d.getMonth()+1)}-${p2(d.getDate())}`;
-const mins=t=>{const[a,b]=String(t).split(":");return a*60+ +b},hm=m=>p2(Math.floor(m/60))+":"+p2(m%60);
-const clock=t=>{const m=mins(t),h=Math.floor(m/60);return`${h%12||12}:${p2(m%60)} ${h<12?"ص":"م"}`};
-const num=v=>{const s=String(v).replace(/[٠-٩]/g,d=>"٠١٢٣٤٥٦٧٨٩".indexOf(d)).replace("٫",".").trim();return s===""?NaN:Number(s)};
-const norm=s=>String(s).trim().replace(/[أإآ]/g,"ا").replace(/ة/g,"ه").replace(/ى/g,"ي");
-const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,6);
-const dur=m=>m<60?m+" دقيقة":(m%60?`${Math.floor(m/60)} س و${m%60} د`:`${m/60} ساعة`);
-const mName=m=>{const[y,k]=m.split("-");return MN[k-1]+" "+y};
-const COLS=["slots","done","exams","rewards","claims"],D={},pend={},got={};COLS.forEach(c=>D[c]={});
-let db=null,ready=false,tab="day",day=new Date(),edit=null,skip=false;
-const list=c=>Object.entries(D[c]).map(([id,v])=>({...v,id}));
+const $=i=>document.getElementById(i),p2=n=>String(n).padStart(2,"0"),esc=s=>String(s??"").replace(/[&<>"']/g,c=>"&#"+c.charCodeAt(0)+";");
+const DN=["أحد","اتنين","تلات","أربع","خميس","جمعة","سبت"],ORDER=[6,0,1,2,3,4,5],MN=["يناير","فبراير","مارس","أبريل","مايو","يونيو","يوليو","أغسطس","سبتمبر","أكتوبر","نوفمبر","ديسمبر"];
+const TYPE={study:["مذاكرة",10,"pencil"],lesson:["درس",5,"book"],school:["مدرسة",5,"bag"],rest:["فُسحة",0,"game"]};
+const WHY={fhm:["الدرس ما دخلش دماغي","افتح الشرح من الأول واسأل المدرس في الحتة اللي وقفت عندها قبل ما تحل."],nsy:["نسيت اللي ذاكرته","راجع بعد يوم، وبعد 3 أيام، وبعد أسبوع. وسمّع لنفسك من غير ما تبص."],hal:["ما حلّيتش كفاية","نص وقت المادة يبقى حل، امتحانات قديمة وكده، وصحح لنفسك."],skt:["غلطات سرعة وسرحان","سيب آخر 10 دقايق للمراجعة، واكتب الغلطات اللي بتتكرر في كشكول."],wkt:["الوقت طار","حل امتحان كامل بالساعة كل أسبوع، وابدأ بالسهل."],qrb:["ذاكرت على آخر لحظة","قسّمها على الأسبوع، وابدأ مراجعة قبل الامتحان بأسبوع."]};
+const CATS={food:"أكل وشرب",out:"خروج",game:"ألعاب",school:"مدرسة",gift:"هدايا",else:"حاجات تانية"},CC=["#ff7a1a","#3b9dff","#ec4899","#22c55e","#8b5cf6","#14b8c4"];
+const TABS=[["day","يومي","bag","#8cc4ff"],["exams","امتحانات","cap","#ffb067"],["gifts","جوايزي","gift","#ffd23f"],["cash","فلوسي","coin","#7be8a3"],["pals","صحابي","ball","#ff9fcb"],["card","بطاقتي","id","#c4a6ff"],["fam","أهلي","out","#ff9a9a"]];
+const add=(d,n)=>new Date(d.getFullYear(),d.getMonth(),d.getDate()+n),iso=d=>`${d.getFullYear()}-${p2(d.getMonth()+1)}-${p2(d.getDate())}`,mins=t=>{const[a,b]=String(t).split(":");return a*60+ +b},hm=m=>p2(Math.floor(m/60))+":"+p2(m%60);
+const clock=t=>{const m=mins(t),h=Math.floor(m/60);return`${h%12||12}:${p2(m%60)} ${h<12?"ص":"م"}`},ar=v=>String(v??"").replace(/[٠-٩]/g,d=>"٠١٢٣٤٥٦٧٨٩".indexOf(d)),num=v=>{const s=ar(v).replace("٫",".").trim();return s===""?NaN:Number(s)};
+const norm=s=>String(s).trim().replace(/[أإآ]/g,"ا").replace(/ة/g,"ه").replace(/ى/g,"ي"),uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,6),fmt=n=>Number(n).toLocaleString("en-US",{maximumFractionDigits:2}),dur=m=>m<60?m+" دقيقة":(m%60?`${Math.floor(m/60)} س و${m%60} د`:`${m/60} ساعة`);
+const st=n=>`${n} ${Math.abs(n)%100>=3&&Math.abs(n)%100<=10?"نجوم":"نجمة"}`,tel=p=>ar(p).replace(/[^\d+]/g,"");
+const wa=p=>{let t=tel(p).replace(/^\+|^00/,"");if(/^01\d{9}$/.test(t))t="2"+t;else if(/^05\d{8}$/.test(t))t="966"+t.slice(1);return t};
+const COLS=["slots","done","exams","rewards","claims","profile","money","friends"],D={},pend={};COLS.forEach(c=>D[c]={});
+let ready=false,tab="day",day=new Date(),skip=false,show=false,NAME="",FAM=[],sosSeen="";
+const list=c=>Object.entries(D[c]).map(([id,v])=>({...v,id})),AV=()=>D.profile.me||{},G=(m,f)=>AV().g==="g"?f:m,first=()=>NAME.split(" ")[0];
 function say(t,bad){$("st").textContent=t;$("st").className="w"+(bad?" bad":"")}
+const call=async(u,m="GET",b)=>{const r=await fetch("api/"+u,{method:m,headers:b?{"Content-Type":"application/json"}:{},body:b?JSON.stringify(b):undefined});if(r.status===401){location.replace("login.html");await new Promise(()=>{})}const j=await r.json().catch(()=>({}));if(!r.ok)throw Error(j.error||"حصل خطأ.");return j};
 
 /* الحفظ */
 function write(c,id,val){
-  if(!ready)return Promise.resolve();
-  const k=c+"/"+id,old=D[c][id];if(val)D[c][id]=val;else delete D[c][id];
-  const n=pend[k]=(pend[k]||{c:0,p:Promise.resolve()});n.c++;
-  n.p=n.p.then(()=>val?db.doc(k).set(val):db.doc(k).delete()).then(()=>say(""),()=>{if(n.c===1){if(old)D[c][id]=old;else delete D[c][id]}say("آخر تعديل ما اتحفظش. اتأكد من النت وجرب تاني.",true)}).then(()=>{n.c--;if(!n.c)delete pend[k];draw()});
-  draw();return n.p}
+  if(!ready)return Promise.resolve();const k=c+"/"+id,old=D[c][id],b=ranks();if(val)D[c][id]=val;else delete D[c][id];
+  const n=pend[k]??={c:0,p:Promise.resolve()};n.c++;
+  n.p=n.p.then(()=>call("data/"+k,val?"PUT":"DELETE",val||undefined)).then(()=>say(""),()=>{if(n.c===1){if(old)D[c][id]=old;else delete D[c][id];draw()}say("أوبس! آخر حاجة ما اتحفظتش. بص على النت وجرب تاني.",true)}).then(()=>{if(!--n.c)delete pend[k]});
+  draw();if(val)cheer(b,ranks());return n.p}
 
-/* يومي */
-const slotsOn=d=>list("slots").filter(s=>s.days?.includes(d)).sort((a,b)=>mins(a.from)-mins(b.from));
-function drawDay(){
-  const empty=ready&&!list("slots").length&&!skip;$("setup").hidden=tab!=="day"||!empty;
-  $("day").hidden=tab!=="day"||empty;if(tab!=="day"||empty)return;
-  const now=new Date(),today=iso(now),key=iso(day),start=add(day,-((day.getDay()+1)%7)),S=slotsOn(day.getDay());
-  const dn=S.filter(s=>D.done[key+"_"+s.id]).length,todo=S.filter(s=>s.type!=="rest").length,nm=now.getHours()*60+now.getMinutes();
-  let clash="";for(let i=1;i<S.length;i++)for(let j=0;j<i&&!clash;j++)if(mins(S[j].to)>mins(S[i].from))clash=`فيه تعارض: ${S[j].title} و${S[i].title} في نفس الوقت.`;
-  $("day").innerHTML=`<div class="week">${ORDER.map((w,i)=>{const d=add(start,i),k=iso(d);return`<button data-day="${k}" class="${k===key?"on":""} ${k===today?"now":""}" aria-label="${DN[w]} ${d.getDate()}">${DN[w]}<b>${d.getDate()}</b></button>`}).join("")}</div>
-  <div class="row"><h2>${key===today?"النهارده":DN[day.getDay()]+" "+day.getDate()+" "+MN[day.getMonth()]}</h2><span class="m">خلصت ${dn} من ${todo}</span></div>
-  <div class="bar"><i style="width:${todo?dn/todo*100:0}%"></i></div>${clash?`<p class="warn">${esc(clash)}</p>`:""}
-  ${S.map(s=>{const ok=!!D.done[key+"_"+s.id],T=TYPE[s.type]||TYPE.rest,cls=TYPE[s.type]?s.type:"rest",live=key===today&&nm>=mins(s.from)&&nm<mins(s.to);
-    return`<div class="slot ${cls} ${live?"live":""}"><time>${clock(s.from)}<br>${clock(s.to)}</time><button class="t" data-slot="${esc(s.id)}"><b>${esc(s.title)}</b><span>${T[0]}${live?"، دلوقتي":""}${T[1]?`، ${T[1]} نقط`:""}</span></button>${T[1]?`<button class="tick ${ok?"ok":""}" data-tick="${esc(s.id)}" ${key>today?"disabled":""} aria-pressed="${ok}" aria-label="خلصت ${esc(s.title)}">${ok?"تم":""}</button>`:"<span></span>"}</div>`}).join("")||`<p class="m" style="margin-bottom:12px">مفيش مواعيد في اليوم ده.</p>`}
-  <div class="row" style="margin-top:14px"><button class="go" data-new="slot" ${ready?"":"disabled"}>إضافة ميعاد</button><span class="m">اضغط على اسم الميعاد لتعديله</span></div>`}
+/* نجوم ومستويات وميداليات */
+const earned=()=>list("done").reduce((t,x)=>t+(x.pts||0),0),balance=()=>earned()-list("claims").reduce((t,x)=>t+(x.cost||0),0);
+const LV=[[0,"لسه بيسخّن","لسه بتسخّن"],[100,"شاطر","شاطرة"],[300,"جامد","جامدة"],[700,"وحش","وحش"],[1500,"أسطورة","أسطورة"]],lv=()=>LV.findLastIndex(l=>earned()>=l[0]);
+const slotsOn=d=>list("slots").filter(s=>s.days?.includes(d)).sort((a,b)=>mins(a.from)-mins(b.from)),todoOn=d=>slotsOn(d).filter(s=>s.type!=="rest");
+function streak(){const S=new Set(Object.keys(D.done).map(k=>k.slice(0,10))),k0=[...S].sort()[0],t=iso(new Date());let cur=0,best=0;if(!k0)return[0,0];const[y,m,d]=k0.split("-");
+  for(let x=new Date(y,m-1,d);iso(x)<=t;x=add(x,1)){const k=iso(x);if(S.has(k))best=Math.max(best,++cur);else if(k!==t&&todoOn(x.getDay()).length)cur=0}return[cur,best]}
+function meds(){const n=t=>list("done").filter(x=>t.includes(x.type)).length,E=list("exams"),by={};E.forEach(e=>(by[norm(e.subject)]??=[]).push(e));
+  let up=0;Object.values(by).forEach(a=>a.sort((x,y)=>x.month.localeCompare(y.month)||(x.at||0)-(y.at||0)).forEach((e,i)=>{if(i&&e.score/e.max-a[i-1].score/a[i-1].max>=.05)up++}));
+  return[["flame","أيام ورا بعض",streak()[1],[3,7,14,30]],["pencil","جلسة مذاكرة",n(["study"]),[5,25,60,120]],["bag","مدرسة ودروس",n(["school","lesson"]),[10,40,100,200]],["cap","امتحان فوق 85%",E.filter(e=>e.score/e.max>=.85).length,[1,3,8,15]],["up","مرة درجتك زادت",up,[1,3,6,10]]].map(([i,t,v,g])=>({i,t,v,g,r:g.filter(x=>v>=x).length}))}
+const TN=["","برونز","فضة","دهب","ألماظ"],ranks=()=>({m:meds().map(x=>x.r),l:lv()});
+let tt;function toast(t){$("toast").textContent=t;$("toast").className="on";clearTimeout(tt);tt=setTimeout(()=>$("toast").className="",2600)}
+function confetti(n=36){if(matchMedia("(prefers-reduced-motion:reduce)").matches)return;for(let i=0;i<n;i++){const e=document.createElement("i");e.className="cf";e.style.cssText=`left:${Math.random()*100}%;background:${CC[i%6]};animation-delay:${Math.random()*.5}s`;(document.querySelector("dialog[open]")||document.body).append(e);setTimeout(()=>e.remove(),2600)}}
+function cheer(a,b){const i=b.m.findIndex((r,j)=>r>a.m[j]),up=b.l>a.l;if(i<0&&!up)return;const m=meds()[Math.max(i,0)];
+  $("win").innerHTML=(i>=0?ART.medal(m.r,m.i)+`<h2>إيه الجمدان ده!</h2><p>كسبت ميدالية ${TN[m.r]}: ${m.v} ${m.t}</p>`:ART.star(true).replace('class="star','style="width:140px;height:140px" class="star')+`<h2>${G("طلعت","طلعتي")} مستوى!</h2><p>بقيت ${G(LV[b.l][1],LV[b.l][2])} رسمي.</p>`)+`<div class="act" style="justify-content:center"><button class="go" data-close>يا سلام!</button></div>`;
+  const o=()=>{$("win").showModal();confetti(70)};if($("dlg").open)$("dlg").addEventListener("close",o,{once:true});else o()}
 
-/* امتحاناتي */
-function subjects(){
-  const g={};list("exams").forEach(e=>{(g[norm(e.subject)]??={name:e.subject,ex:[]}).ex.push({...e,pct:Math.round(e.score/e.max*100)})});
-  const from=iso(add(new Date(),-30));
-  return Object.entries(g).map(([k,s])=>{
-    s.ex.sort((a,b)=>a.month.localeCompare(b.month)||(a.at||0)-(b.at||0));
-    s.last=s.ex.at(-1);s.diff=s.ex.length>1?s.last.pct-s.ex.at(-2).pct:null;
-    s.plan=list("slots").filter(x=>x.type==="study"&&norm(x.title)===k).reduce((t,x)=>t+(mins(x.to)-mins(x.from))*x.days.length,0);
-    s.did=Object.entries(D.done).filter(([id,x])=>id>=from&&x.type==="study"&&norm(x.title)===k).reduce((t,[,x])=>t+(x.mins||0),0);
-    const c={};s.ex.slice(-3).forEach(e=>(e.why||[]).forEach(w=>WHY[w]&&(c[w]=(c[w]||0)+1)));
-    s.why=Object.entries(c).sort((a,b)=>b[1]-a[1]).slice(0,2);return s}).sort((a,b)=>a.last.pct-b.last.pct)}
-const level=p=>p<50?"محتاجة خطة إنقاذ":p<65?"محتاجة شغل أكتر":p<85?"كويسة وممكن تزيد":"ممتازة";
-function tips(s){
-  const t=[];
-  if(s.diff!==null&&s.diff<=-5)t.push(`نزلت ${-s.diff}% عن الامتحان اللي قبله، راجع الدروس الجديدة الأول.`);
-  if(s.diff!==null&&s.diff>=5)t.push(`زادت ${s.diff}% عن الامتحان اللي قبله، كمّل بنفس الطريقة.`);
-  s.why.forEach(([w,n])=>t.push(`المشكلة: ${WHY[w][0]}${n>1?` (اتكررت ${n} مرات)`:""}. ${WHY[w][1]}`));
-  if(!s.why.length&&s.last.pct<85)t.push("اضغط على الامتحان واختار إيه اللي ضيّع الدرجات، عشان المشكلة تبان.");
-  if(s.last.pct<75&&s.plan<90)t.push(s.plan?`نصيبها في الجدول ${dur(s.plan)} بس في الأسبوع، زوّد لها جلسة.`:"مالهاش ميعاد مذاكرة باسمها في جدولك، ضيف لها جلستين في الأسبوع.");
-  if(!t.length)t.push("حافظ على مستواك بمراجعة قصيرة كل أسبوع.");
-  return t}
-function drawExams(){
-  $("exams").hidden=tab!=="exams";if(tab!=="exams")return;const S=subjects(),w=S[0];
-  $("exams").innerHTML=`<div class="row"><h2>امتحاناتي</h2><button class="go" data-new="exam" ${ready?"":"disabled"}>إضافة نتيجة</button></div>
-  ${w?`<div class="focus"><h3>${w.last.pct<85?"ركّز الشهر ده على "+esc(w.name):"كل موادك فوق 85%"}</h3>${w.last.pct<85?`<p>آخر نتيجة ${w.last.pct}%${w.why[0]?`، والسبب الأول: ${WHY[w.why[0][0]][0]}`:""}.</p>`:""}</div>`:`<p style="margin:14px 0">سجّل نتيجة كل مادة آخر الشهر، واختار إيه اللي ضيّع الدرجات. هيظهر لك هنا مستواك في كل مادة ومشكلتك فيها.</p>`}
-  ${S.map(s=>`<div class="box"><div class="row"><div><h3>${esc(s.name)}</h3><span class="m">${level(s.last.pct)}</span></div><span class="big pct">${s.last.pct}%</span></div>
-  ${s.ex.slice(-6).map(e=>`<button class="ex" data-exam="${esc(e.id)}"><span>${MN[e.month.split("-")[1]-1]||""}</span><span class="bar"><i style="width:${Math.min(100,e.pct)}%"></i></span><span>${esc(e.score)} من ${esc(e.max)}</span></button>`).join("")}
-  <ul class="tips">${tips(s).map(t=>`<li>${esc(t)}</li>`).join("")}</ul>
-  <div class="row"><span class="m">ذاكرتها ${dur(s.did)} آخر 30 يوم</span><button data-more="${esc(s.name)}">ضيف جلسة مذاكرة</button></div></div>`).join("")}`}
+/* كلام الشخصية */
+const rnd=(a,s)=>a[Math.abs(s)%a.length];
+function talk(){const n=new Date(),h=n.getHours(),T=todoOn(n.getDay()),dn=T.filter(s=>D.done[iso(n)+"_"+s.id]).length,left=T.length-dn,s=n.getDate()+dn,F=first();
+  if(!ready)return["ثواني وراجعلك…","happy"];
+  if(tab==="exams")return[rnd(["وريني عملت إيه في الامتحانات. درجة وحشة؟ عادي، هنظبطها سوا.","كل غلطة بتعلّمك حاجة. يلا نشوف هنركز على إيه."],s),"happy"];
+  if(tab==="gifts")return[`معاك ${st(balance())}! ${G("شد حيلك","شدي حيلك")} والجايزة الجاية بتاعتك.`,"wow"];
+  if(tab==="cash")return[rnd(["كل جنيه تحوّشه النهارده يقرّبك من اللي نفسك فيه.","قبل ما تصرف اسأل نفسك: محتاجها ولا نفسي فيها وخلاص؟"],s),"happy"];
+  if(tab==="pals")return["الصحاب الجدعان كنز! أرقامهم هنا عشان ما تضيعش.","happy"];if(tab==="card")return["دي بطاقتك في مملكة النجوم. منوّر!","wow"];if(tab==="fam")return["طمّن بابا وماما عليك، دول بيقلقوا يا جدع.","happy"];
+  if(h>=22||h<5)return[`الوقت اتأخر ${G("يا صاحبي","يا صاحبتي")}. ${G("نام","نامي")} كويس ونكمّل بكرة.`,"sleep"];
+  if(!list("slots").length)return[`إزيك يا ${F}! يلا نظبط جدولك في دقيقة.`,"wow"];
+  if(!T.length)return["النهارده فاضي يا معلم! روّق على نفسك.","wow"];if(!left)return[`إيه الحلاوة دي يا ${F}! ${G("قفّلت","قفّلتي")} اليوم كله.`,"wow"];
+  if(dn)return[rnd([`جامد يا ${F}! فاضل ${left} بس ونقفّل اليوم.`,`عاش! كمّل كده، باقي ${left}.`,`الله عليك! ${left} كمان وناخد راحة.`],s),"wow"];
+  return[h<12?rnd([`صباح الفل يا ${F}! جاهز نكسّر الدنيا؟`,`إزيك ${G("يا صاحبي","يا صاحبتي")}! يوم جديد ونجوم جديدة.`],s):rnd([`عامل إيه يا اسطى؟ يلا نخلّص أول حاجة.`,`إزيك ${G("يا صاحبي","يا صاحبتي")}! نبدأ بأسهل واحدة؟`,`يا ${F} يا جامد، النجوم مستنياك.`],s),"happy"]}
 
-/* مكافآتي */
-const balance=()=>list("done").reduce((t,x)=>t+(x.pts||0),0)-list("claims").reduce((t,x)=>t+(x.cost||0),0);
-function drawGifts(){
-  $("gifts").hidden=tab!=="gifts";if(tab!=="gifts")return;const b=balance(),C=list("claims").sort((a,z)=>z.at-a.at).slice(0,10);
-  $("gifts").innerHTML=`<div class="row"><h2>معاك ${b} نقطة</h2><button class="go" data-new="gift" ${ready?"":"disabled"}>إضافة مكافأة</button></div>
-  <p class="m">كل مذاكرة تخلصها 10 نقط، والدرس أو المدرسة 5.</p>
-  ${list("rewards").sort((a,z)=>a.cost-z.cost).map(r=>`<div class="row gift"><button class="t" data-gift="${esc(r.id)}"><b>${esc(r.title)}</b><br><span class="m">${esc(r.cost)} نقطة</span></button><button data-claim="${esc(r.id)}" ${b<r.cost?"disabled":""}>${b<r.cost?`باقي ${r.cost-b}`:"خد المكافأة"}</button></div>`).join("")||`<p style="margin:16px 0">ضيف مكافآت بتحبها وحدد لكل واحدة كام نقطة.</p>`}
-  ${C.length?`<h3 style="margin-top:24px">اللي خدته</h3>${C.map(c=>`<div class="row gift"><span>${esc(c.title)} <span class="m">${esc(c.date)}، ${esc(c.cost)} نقطة</span></span><button data-undo="${esc(c.id)}">رجّعها</button></div>`).join("")}`:""}`}
+/* الشاشات */
+const V={
+day(){if(!list("slots").length&&!skip)return`<form id="fsetup" class="box"><h2>يلا نظبط جدولك</h2><p class="m">قول موادك ومواعيدك وأنا أوزّع المذاكرة. الجمعة راحة طبعًا.</p>
+  <label for="s-sub">موادك إيه؟ حط فاصلة بينهم</label><input id="s-sub" value="عربي، إنجليزي، رياضيات، علوم">
+  <div class="two"><div><label for="s-a">المدرسة من</label><input id="s-a" type="time" value="08:00" required></div><div><label for="s-b">لحد</label><input id="s-b" type="time" value="14:00" required></div><div><label for="s-c">نبدأ مذاكرة إمتى؟</label><input id="s-c" type="time" value="17:00" required></div><div><label for="s-n">كام جلسة في اليوم؟</label><select id="s-n"><option>1</option><option selected>2</option><option>3</option></select></div></div>
+  <p class="m" style="margin:10px 0">الجلسة 45 دقيقة وبعدها ربع ساعة بريك. المدرسة من الأحد للخميس.</p><p class="warn" id="s-e"></p><button class="go">يلا بينا</button> <button type="button" data-skip>هضيف بنفسي</button></form>`;
+  const now=new Date(),today=iso(now),key=iso(day),start=add(day,-((day.getDay()+1)%7)),S=slotsOn(day.getDay()),T=S.filter(s=>s.type!=="rest"),dn=T.filter(s=>D.done[key+"_"+s.id]).length,nm=now.getHours()*60+now.getMinutes(),sk=streak()[0];
+  let clash="";for(let i=1;i<S.length;i++)for(let j=0;j<i&&!clash;j++)if(mins(S[j].to)>mins(S[i].from))clash=`خد بالك: ${S[j].title} و${S[i].title} في نفس الوقت!`;
+  return`<div class="week">${ORDER.map((w,i)=>{const d=add(start,i),k=iso(d);return`<button data-day="${k}" class="${k===key?"on":""} ${k===today?"now":""}" aria-label="${DN[w]} ${d.getDate()}">${DN[w]}<b>${d.getDate()}</b></button>`}).join("")}</div>
+  <div class="row"><h2>${key===today?"النهارده":DN[day.getDay()]+" "+day.getDate()+" "+MN[day.getMonth()]}</h2><b>${dn} من ${T.length}${sk>1?`، ${sk} أيام ورا بعض!`:""}</b></div><div class="bar" style="margin:8px 0 16px"><i style="width:${T.length?dn/T.length*100:0}%"></i></div>${clash?`<p class="warn">${esc(clash)}</p>`:""}
+  ${S.map(s=>{const ok=!!D.done[key+"_"+s.id],c=TYPE[s.type]?s.type:"rest",Y=TYPE[c],live=key===today&&nm>=mins(s.from)&&nm<mins(s.to);return`<div class="slot ${c} ${live?"live":""}"><span class="ic">${ART.pic(Y[2])}</span><button class="t" data-edit="slot" data-id="${esc(s.id)}"><b>${esc(s.title)}</b><span>${clock(s.from)} لـ ${clock(s.to)}${live?"، شغال دلوقتي":""}<br>${Y[0]}${Y[1]?"، "+st(Y[1]):""}</span></button>${Y[1]?`<button class="tick ${ok?"ok":""}" data-tick="${esc(s.id)}" ${key>today?"disabled":""} aria-pressed="${ok}" aria-label="خلصت ${esc(s.title)}">${ART.star(ok)}</button>`:"<span></span>"}</div>`}).join("")||`<p style="margin-bottom:12px">مفيش حاجة هنا. يوم فاضي يا معلم!</p>`}
+  <div class="row"><button class="go" data-edit="slot">زوّد ميعاد</button><span class="m">دوس على الاسم عشان تعدّله</span></div>`},
+exams(){const S=subjects(),w=S[0];return`<div class="row"><h2>امتحاناتي</h2><button class="go" data-edit="exam">سجّل درجة</button></div>
+  ${w?`<div class="focus"><h3>${w.last.pct<85?"الشهر ده هنركز على "+esc(w.name):"كله فوق 85%، إيه العظمة دي!"}</h3>${w.last.pct<85&&w.why[0]?`<p>أكتر حاجة بتوقّعك: ${WHY[w.why[0][0]][0]}.</p>`:""}</div>`:`<p style="margin:14px 0">كل شهر حط درجاتك وقول إيه اللي ضيّعها، وأنا أقولك تعمل إيه.</p>`}
+  ${S.map(s=>`<div class="box"><div class="row"><div><h3>${esc(s.name)}</h3><span class="m">${s.last.pct<50?"مش مشكلة، هنقوم تاني":s.last.pct<65?"محتاجة شوية شغل":s.last.pct<85?"حلو، وممكن أحلى":"وحش المادة دي!"}</span></div><span class="big pct">${s.last.pct}%</span></div>${s.ex.slice(-6).map(e=>`<button class="ex" data-edit="exam" data-id="${esc(e.id)}"><span>${MN[e.month.split("-")[1]-1]||""}</span><span class="bar"><i style="width:${Math.min(100,e.pct)}%"></i></span><span>${esc(e.score)} من ${esc(e.max)}</span></button>`).join("")}
+  <ul class="tips">${tips(s).map(t=>`<li>${esc(t)}</li>`).join("")}</ul><div class="row"><span class="m">ذاكرتها ${dur(s.did)} آخر 30 يوم</span><button data-edit="slot" data-pre="${esc(s.name)}">زوّد لها جلسة</button></div></div>`).join("")}`},
+gifts(){const b=balance(),l=lv(),nx=LV[l+1],e=earned(),C=list("claims").sort((a,z)=>z.at-a.at).slice(0,10);return`<div class="focus" style="margin-top:0"><h2>${ART.star().replace('class="star','style="width:38px;height:38px;vertical-align:-9px" class="star')} ${st(b)}</h2><p>مستواك: ${G(LV[l][1],LV[l][2])}${nx?`، فاضل ${st(nx[0]-e)} وتبقى ${G(nx[1],nx[2])}`:"، ومفيش أعلى من كده"}</p>${nx?`<div class="bar" style="background:#fff;border-color:var(--d);margin-top:8px"><i style="background:#ff7a1a;width:${(e-LV[l][0])/(nx[0]-LV[l][0])*100}%"></i></div>`:""}</div>
+  <h2>ميدالياتي</h2><div class="meds">${meds().map(m=>`<div class="med">${ART.medal(m.r,m.i)}<br><b>${m.r?TN[m.r]:"لسه مقفولة"}</b><br><span class="m">${m.v}${m.r<4?" من "+m.g[m.r]:""} ${m.t}</span></div>`).join("")}</div>
+  <div class="row"><h2>الجوايز</h2><button class="go" data-edit="gift">زوّد جايزة</button></div><p class="m">المذاكرة بـ10 نجوم، والدرس أو المدرسة بـ5. اتفق مع بابا وماما على الجوايز.</p>
+  ${list("rewards").sort((a,z)=>a.cost-z.cost).map((r,i)=>`<div class="li"><span class="ic" style="background:${CC[i%6]}">${ART.pic(r.pic||"gift")}</span><button class="t" data-edit="gift" data-id="${esc(r.id)}"><b>${esc(r.title)}</b><br><span class="m">${st(r.cost)}</span></button><button class="${b<r.cost?"":"grn"}" data-claim="${esc(r.id)}" ${b<r.cost?"disabled":""}>${b<r.cost?`فاضل ${r.cost-b}`:"خدها!"}</button></div>`).join("")||"<p>حط جوايز بتحبها وقول كل واحدة بكام نجمة.</p>"}
+  ${C.length?`<h3 style="margin-top:20px">اللي خدته</h3>${C.map(c=>`<div class="li"><span style="flex:1">${esc(c.title)}<br><span class="m">${esc(c.date)}، ${st(c.cost)}</span></span><button data-undo="${esc(c.id)}">رجّعها</button></div>`).join("")}`:""}`},
+cash(){const B=bal(),M=list("money").sort((a,b)=>b.date.localeCompare(a.date)||b.at-a.at),mo=iso(new Date()).slice(0,7),O=M.filter(x=>x.t==="out"&&x.date.startsWith(mo)),tot=O.reduce((t,x)=>t+x.amt,0),g=D.profile.goal;
+  const by=Object.keys(CATS).map((k,i)=>[k,O.filter(x=>x.cat===k).reduce((t,x)=>t+x.amt,0),CC[i]]).filter(x=>x[1]).sort((a,b)=>b[1]-a[1]);
+  return`<h2>معايا ${fmt(B.w+B.h)} جنيه</h2><div class="two" style="margin-top:10px"><div class="cash" style="background:#8cc4ff">المحفظة<b class="big">${fmt(B.w)}</b></div><div class="cash" style="background:#ff9fcb">الحصالة<b class="big">${fmt(B.h)}</b></div></div>
+  <div class="acts"><button class="grn" data-edit="money" data-pre="in">جالي فلوس</button><button class="go" data-edit="money" data-pre="out">صرفت</button><button data-edit="money" data-pre="save">حوّشت</button></div>
+  <div class="box">${g?`<div class="row"><h3>بحوّش عشان: ${esc(g.title)}</h3><button data-edit="goal" data-id="goal">عدّل</button></div><div class="bar" style="margin:8px 0"><i style="background:#ec4899;width:${Math.min(100,B.h/g.amt*100)}%"></i></div><p>${B.h>=g.amt?"وصلت يا معلم! معاك تمنها.":`معاك ${fmt(B.h)} من ${fmt(g.amt)}، فاضل ${fmt(g.amt-B.h)} جنيه`}</p>`:`<div class="row"><div><h3>نفسك تشتري إيه؟</h3><p class="m">حط هدف وحوّش له في الحصالة.</p></div><button class="go" data-edit="goal">حط هدف</button></div>`}</div>
+  <h3>صرفت ${fmt(tot)} جنيه في ${MN[new Date().getMonth()]}</h3>${by.map(([k,v,c])=>`<div class="ex" style="cursor:auto;display:grid;align-items:center;padding:4px 0;grid-template-columns:96px 1fr 60px"><span>${CATS[k]}</span><span class="bar"><i style="background:${c};width:${v/tot*100}%"></i></span><b>${fmt(v)}</b></div>`).join("")}
+  <h3 style="margin-top:18px">آخر الحركات</h3>${M.slice(0,40).map(x=>`<div class="li"><button class="t" data-edit="money" data-id="${esc(x.id)}"><b>${esc(x.what||MT[x.t][0])}</b><br><span class="m">${esc(x.date)}، ${MT[x.t][0]}${x.t==="in"||x.t==="out"?" "+(x.t==="in"?"في ":"من ")+PL[x.pl]:""}</span></button><b dir="ltr">${x.t==="in"?"+":x.t==="out"?"-":""}${fmt(x.amt)}</b></div>`).join("")||"<p>لسه مفيش حاجة. سجّل أول مصروف.</p>"}`},
+pals(){const F=list("friends").sort((a,b)=>a.name.localeCompare(b.name,"ar"));return`<div class="row"><h2>صحابي (${F.length})</h2><button class="go" data-edit="pal">زوّد صاحب</button></div>${F.length>5?`<label for="q">دوّر على حد</label><input id="q" type="search">`:""}
+  ${F.map((f,i)=>`<div class="li" data-n="${esc(norm(f.name))}"><span class="ic" style="background:${CC[i%6]}">${esc([...f.name][0])}</span><button class="t" data-edit="pal" data-id="${esc(f.id)}"><b>${esc(f.name)}</b>${f.tel?`<br><span class="m" dir="ltr">${esc(f.tel)}</span>`:""}${f.addr?`<br><span class="m">${esc(f.addr)}</span>`:""}</button>${tel(f.tel)?`<a class="btn grn" href="tel:${tel(f.tel)}" aria-label="كلّم ${esc(f.name)}">كلّمه</a>`:""}</div>`).join("")||"<p style='margin:14px 0'>لسه مفيش حد. زوّد أول صاحب.</p>"}
+  <p class="m" style="margin-top:14px">الأرقام دي ليك انت وبابا وماما بس. ما تديش رقم أو عنوان صاحبك لحد من غير ما يوافق.</p>`},
+card(){const c=D.profile.card||{},hid=v=>v?(show?esc(v):"••••••••"):"لسه";return`<div class="idc"><div class="idh"><h3>مملكة النجوم</h3><b>بطاقة ${G("بطل","بطلة")}</b></div><div class="idb"><div>${ART.avatar(AV(),"happy")}<p style="text-align:center;font-weight:600;font-size:14px">${ART.star()} ${G(LV[lv()][1],LV[lv()][2])}</p></div>
+  <dl><dt>الاسم</dt><dd>${esc(c.name||NAME)}</dd>${c.nick?`<dt>الشهرة</dt><dd>${esc(c.nick)}</dd>`:""}<dt>العنوان</dt><dd>${hid(c.addr)}</dd><dt>التليفون</dt><dd dir="${show&&c.tel?"ltr":"rtl"}" style="text-align:right">${hid(c.tel)}</dd>${c.school?`<dt>المدرسة</dt><dd>${esc(c.school)}</dd>`:""}${c.dream?`<dt>${G("نفسه يطلع","نفسها تطلع")}</dt><dd>${esc(c.dream)}</dd>`:""}</dl></div></div>
+  <div class="row"><button class="go" data-edit="card" data-id="card">عدّل بطاقتي</button><button data-show>${show?"خبّي":"ورّيني"} العنوان والتليفون</button><button data-av>غيّر شخصيتي</button></div><p class="m" style="margin-top:14px">بطاقة للمرح بس، مش بطاقة رسمية. ما تبعتش صورتها لحد غريب والعنوان والتليفون باينين.</p>`},
+fam(){const f=D.profile.family||{},o=outState();return`<button class="huge grn" data-ok>طمّن بابا وماما</button><button class="huge red" data-sos>SOS محتاج مساعدة</button>
+  <div class="box"><h3>${o?"انت بره دلوقتي":"نازل من البيت؟"}</h3><p class="m">${o?`${o.sent?"آخر مكان اتبعت "+new Date(o.sent).toLocaleTimeString("ar-EG-u-nu-latn",{hour:"numeric",minute:"2-digit"}):"لسه ما بعتناش مكانك"}، وبنبعته كل ربع ساعة.`:"دوس وهنبعت مكانك لبابا وماما كل ربع ساعة لحد ما ترجع."}</p>${o?`<p class="warn">سيب البرنامج مفتوح قدامك. لو قفلته أو الشاشة نامت، البعت هيقف لحد ما تفتحه تاني.</p>`:""}<button class="${o?"grn":"go"}" data-out style="margin-top:10px">${o?"رجعت البيت":"أنا نازل"}</button></div>
+  <div class="box"><div class="row"><h3>أرقام بابا وماما</h3><button data-edit="family" data-id="family">${f.dad||f.mom?"عدّل":"زوّد"}</button></div>${[["dad","بابا"],["mom","ماما"]].filter(x=>tel(f[x[0]])).map(([k,n])=>`<div class="li"><b style="flex:1">${n}</b><a class="btn grn" href="tel:${tel(f[k])}">كلّم ${n}</a></div>`).join("")||`<p class="m">زوّدهم عشان الأزرار اللي فوق توصل لهم.</p>`}</div>
+  <p class="m">${FAM.length?`اللي يقدر يشوف المكان اللي بتبعته وصحابك: ${esc(FAM.join("، "))}.`:"لسه مفيش حساب لبابا أو ماما مربوط بيك. قول للمدير يعمله."} المكان بيتمسح بعد 7 أيام.</p>`}};
+
+const MT={in:["جالي فلوس"],out:["صرفت"],save:["حطيت في الحصالة"],take:["خدت من الحصالة"]},PL={w:"المحفظة",h:"الحصالة"};
+const bal=(L=list("money"))=>{const b={w:0,h:0};L.forEach(x=>{if(x.t==="in")b[x.pl]+=x.amt;if(x.t==="out")b[x.pl]-=x.amt;if(x.t==="save"){b.w-=x.amt;b.h+=x.amt}if(x.t==="take"){b.h-=x.amt;b.w+=x.amt}});b.w=Math.round(b.w*100)/100;b.h=Math.round(b.h*100)/100;return b};
+function subjects(){const g={};list("exams").forEach(e=>(g[norm(e.subject)]??={name:e.subject,ex:[]}).ex.push({...e,pct:Math.round(e.score/e.max*100)}));const from=iso(add(new Date(),-30));
+  return Object.entries(g).map(([k,s])=>{s.ex.sort((a,b)=>a.month.localeCompare(b.month)||(a.at||0)-(b.at||0));s.last=s.ex.at(-1);s.diff=s.ex.length>1?s.last.pct-s.ex.at(-2).pct:null;
+    s.plan=list("slots").filter(x=>x.type==="study"&&norm(x.title)===k).reduce((t,x)=>t+(mins(x.to)-mins(x.from))*x.days.length,0);s.did=Object.entries(D.done).filter(([id,x])=>id>=from&&x.type==="study"&&norm(x.title)===k).reduce((t,[,x])=>t+(x.mins||0),0);
+    const c={};s.ex.slice(-3).forEach(e=>(e.why||[]).forEach(w=>WHY[w]&&(c[w]=(c[w]||0)+1)));s.why=Object.entries(c).sort((a,b)=>b[1]-a[1]).slice(0,2);return s}).sort((a,b)=>a.last.pct-b.last.pct)}
+function tips(s){const t=[];if(s.diff!==null&&s.diff<=-5)t.push(`نزلت ${-s.diff}% عن المرة اللي فاتت. بص على الدروس الجديدة الأول.`);if(s.diff!==null&&s.diff>=5)t.push(`زادت ${s.diff}%! كمّل بنفس الطريقة يا جامد.`);
+  s.why.forEach(([w,n])=>t.push(`${WHY[w][0]}${n>1?` (اتكررت ${n} مرات)`:""}: ${WHY[w][1]}`));if(!s.why.length&&s.last.pct<85)t.push("دوس على الامتحان وقول إيه اللي ضيّع الدرجات، عشان نعرف نحلها.");
+  if(s.last.pct<75&&s.plan<90)t.push(s.plan?`ليها ${dur(s.plan)} بس في الأسبوع. زوّد لها جلسة.`:"مالهاش مذاكرة في جدولك! حط لها جلستين في الأسبوع.");return t.length?t:["مراجعة خفيفة كل أسبوع وتفضل على القمة."]}
 
 function draw(){
-  document.querySelectorAll("[data-tab]").forEach(b=>b.setAttribute("aria-selected",b.dataset.tab===tab));
-  $("pts").textContent=balance()+" نقطة";drawDay();drawExams();drawGifts();
-  const n={};[...list("exams").map(e=>e.subject),...list("slots").filter(s=>s.type==="study"||s.type==="lesson").map(s=>s.title)].forEach(s=>n[norm(s)]??=s);
-  $("subs").innerHTML=Object.values(n).map(s=>`<option value="${esc(s)}">`).join("")}
+  const b=balance(),h=new Date().getHours();$("pts").innerHTML=ART.star()+" "+b;$("lvl").textContent=G(LV[lv()][1],LV[lv()][2]);$("hd").className=h>=18||h<5?"night":"";
+  const[t,m]=talk();$("say").textContent=t;$("me").innerHTML=ART.avatar(AV(),m);
+  $("tabs").innerHTML=TABS.map(([k,n,i,c])=>`<button role="tab" data-tab="${k}" aria-selected="${k===tab}" style="--c:${c}">${ART.pic(i)}${n}</button>`).join("");
+  $("main").innerHTML=ready?V[tab]():"";
+  const n={};[...list("exams").map(e=>e.subject),...list("slots").filter(s=>s.type==="study"||s.type==="lesson").map(s=>s.title)].forEach(s=>n[norm(s)]??=s);$("subs").innerHTML=Object.values(n).map(s=>`<option value="${esc(s)}">`).join("")}
 
-/* النوافذ */
-const chips=(id,items)=>$(id).innerHTML=items.map(([v,t])=>`<label><input type="checkbox" id="${id}-${v}" value="${v}"><span>${t}</span></label>`).join("");
-chips("l-days",ORDER.map(d=>[d,DN[d]]));chips("e-why",Object.entries(WHY).map(([k,v])=>[k,v[0]]));
-const picked=id=>[...$(id).querySelectorAll("input:checked")].map(i=>i.value),pick=(id,a)=>$(id).querySelectorAll("input").forEach(i=>i.checked=a.map(String).includes(i.value));
-function months(sel){const n=new Date(),a=[];for(let i=0;i<14;i++){const d=new Date(n.getFullYear(),n.getMonth()-i,1);a.push(iso(d).slice(0,7))}if(sel&&!a.includes(sel))a.push(sel);$("e-month").innerHTML=a.map(m=>`<option value="${esc(m)}">${esc(mName(m))}</option>`).join("");$("e-month").value=sel||a[0]}
-function open(k,id,pre={}){
-  if(!ready)return;edit={k,id};const dl=$("d"+k),del=dl.querySelector(".del");del.hidden=!id;del.textContent="حذف";dl.querySelector(".warn").textContent="";
-  if(k==="slot"){const s=id?D.slots[id]:{type:"study",title:"",from:"17:00",to:"17:45",days:[day.getDay()],...pre};$("l-type").value=s.type;$("l-title").value=s.title;$("l-from").value=s.from;$("l-to").value=s.to;pick("l-days",s.days)}
-  if(k==="exam"){const e=id?D.exams[id]:{subject:"",score:"",max:"",why:[]};$("e-sub").value=e.subject;months(e.month);$("e-score").value=e.score;$("e-max").value=e.max;pick("e-why",e.why||[])}
-  if(k==="gift"){const g=id?D.rewards[id]:{title:"",cost:""};$("g-title").value=g.title;$("g-cost").value=g.cost}
+/* الفورمات */
+const months=()=>{const n=new Date(),a=[];for(let i=0;i<14;i++){const d=new Date(n.getFullYear(),n.getMonth()-i,1);a.push([iso(d).slice(0,7),MN[d.getMonth()]+" "+d.getFullYear()])}return a};
+const F={
+slot:{c:"slots",t:"ميعاد",f:()=>[["type","ده إيه؟","select",Object.entries(TYPE).map(([k,v])=>[k,v[0]])],["title","المادة أو الاسم","subs"],["from","من","time"],["to","لحد","time"],["days","أنهي أيام؟","chips",ORDER.map(d=>[d,DN[d]])]],d:p=>({type:"study",title:p||"",from:"17:00",to:"17:45",days:[day.getDay()]}),
+  s:v=>{v.days=v.days.map(Number);if(!v.title)return"اكتب الاسم الأول.";if(!v.from||!v.to||mins(v.to)<=mins(v.from))return"النهاية لازم تبقى بعد البداية يا معلم.";if(!v.days.length)return"اختار يوم واحد على الأقل."}},
+exam:{c:"exams",t:"درجة امتحان",f:()=>[["subject","المادة","subs"],["month","شهر إيه؟","select",months()],["score","جبت كام؟","num"],["max","من كام؟","num"],["why","إيه اللي ضيّع الدرجات؟","chips",Object.entries(WHY).map(([k,v])=>[k,v[0]])]],d:()=>({subject:"",month:months()[0][0],score:"",max:"",why:[]}),
+  s:(v,o)=>{v.score=num(v.score);v.max=num(v.max);v.at=o.at||Date.now();if(!v.subject)return"اكتب المادة.";if(!(v.max>0)||!(v.score>=0)||v.score>v.max)return"راجع الأرقام، درجتك مش ممكن تبقى أكبر من النهائية."}},
+gift:{c:"rewards",t:"جايزة",f:()=>[["title","الجايزة إيه؟","text"],["cost","بكام نجمة؟","num"],["pic","شكلها","radio",["gift","game","film","out","ice","ball","book"].map(k=>[k,ART.pic(k)])]],d:()=>({title:"",cost:"",pic:"gift"}),s:v=>{v.cost=num(v.cost);if(!v.title)return"اكتب الجايزة.";if(!(v.cost>0)||v.cost%1)return"اكتب عدد النجوم رقم صحيح."}},
+money:{c:"money",t:"حركة فلوس",f:()=>[["t","حصل إيه؟","select",Object.entries(MT).map(([k,v])=>[k,v[0]])],["amt","كام جنيه؟","num"],["pl","فين؟ (لو جالك أو صرفت)","select",Object.entries(PL)],["cat","صرفتها على إيه؟ (لو صرفت)","select",Object.entries(CATS)],["what","ملاحظة، لو عايز","text"],["date","إمتى؟","date"]],d:p=>({t:p||"in",amt:"",pl:"w",cat:"food",what:"",date:iso(new Date())}),
+  s:(v,o,id)=>{v.amt=num(v.amt);v.at=o.at||Date.now();if(!(v.amt>0)||v.amt>1e7)return"اكتب المبلغ رقم أكبر من صفر.";v.amt=Math.round(v.amt*100)/100;if(!v.date)return"اختار التاريخ.";const b=bal([...list("money").filter(x=>x.id!==id),v]);if(b.w<0||b.h<0)return`${b.w<0?"المحفظة":"الحصالة"} مفيهاش المبلغ ده.`}},
+goal:{c:"profile",id:"goal",t:"هدفي",f:()=>[["title","نفسك تشتري إيه؟","text"],["amt","بكام جنيه؟","num"]],d:()=>({title:"",amt:""}),s:v=>{v.amt=num(v.amt);if(!v.title)return"اكتب نفسك في إيه.";if(!(v.amt>0))return"اكتب التمن رقم."}},
+pal:{c:"friends",t:"صاحبي",f:()=>[["name","اسمه","text"],["tel","تليفونه","tel"],["addr","عنوانه","text"]],d:()=>({name:"",tel:"",addr:""}),s:v=>{if(!v.name)return"اكتب اسمه."}},
+card:{c:"profile",id:"card",t:"بطاقتي",f:()=>[["name","الاسم","text"],["nick","بيقولولك إيه؟","text"],["addr","العنوان","text"],["tel","التليفون","tel"],["school","المدرسة","text"],["dream","نفسك تطلع إيه؟","text"]],d:()=>({name:NAME}),s:v=>{if(!v.name)return"اكتب اسمك."}},
+family:{c:"profile",id:"family",t:"أرقام بابا وماما",f:()=>[["dad","رقم واتس بابا","tel"],["mom","رقم واتس ماما","tel"]],d:()=>({}),s:v=>{if(!tel(v.dad)&&!tel(v.mom))return"اكتب رقم واحد على الأقل.";for(const k of["dad","mom"])if(v[k]&&wa(v[k]).length<10)return"الرقم ناقص، راجعه."}}};
+function open(k,id,pre){const f=F[k],o=id&&D[f.c][id]?D[f.c][id]:null,v=o||f.d(pre),dl=$("dlg");id=f.id||id||uid();
+  const fld=([n,l,t,opt])=>{const x=v[n]??"",i="f-"+n;if(t==="chips"||t==="radio")return`<div class="lab">${l}</div><div class="chips" data-f="${n}">${opt.map(([a,b])=>`<label><input type="${t==="radio"?"radio":"checkbox"}" name="${i}" value="${a}" aria-label="${t==="radio"?a:""}" ${(t==="radio"?(x||"gift")===a:x.map(String).includes(String(a)))?"checked":""}><span>${b}</span></label>`).join("")}</div>`;
+    if(t==="select"){if(x&&!opt.some(a=>a[0]===x))opt=[...opt,[x,x]];return`<label for="${i}">${l}</label><select id="${i}">${opt.map(([a,b])=>`<option value="${esc(a)}" ${a===x?"selected":""}>${esc(b)}</option>`).join("")}</select>`}
+    return`<label for="${i}">${l}</label><input id="${i}" value="${esc(x)}" autocomplete="off" maxlength="120" ${t==="time"||t==="date"?`type="${t}"`:t==="tel"?'type="tel" dir="ltr"':t==="num"?'inputmode="decimal"':t==="subs"?'list="subs"':""}>`};
+  dl.innerHTML=`<form><h2>${f.t}</h2>${f.f().map(fld).join("")}<p class="warn" role="alert"></p><div class="act"><button class="go">تمام</button><button type="button" data-close>خلاص</button>${o&&k!=="card"&&k!=="family"?'<button type="button" class="del">امسح</button>':""}</div></form>`;
+  const err=t=>dl.querySelector(".warn").textContent=t;
+  dl.querySelector("form").onsubmit=e=>{e.preventDefault();const r={};f.f().forEach(([n,,t])=>{r[n]=t==="chips"?[...dl.querySelectorAll(`[data-f=${n}] :checked`)].map(i=>i.value):t==="radio"?dl.querySelector(`[data-f=${n}] :checked`)?.value||"":$("f-"+n).value.trim()});const m=f.s(r,o||{},id);if(m)return err(m);write(f.c,id,r);dl.close()};
+  const d=dl.querySelector(".del");if(d)d.onclick=()=>{if(d.textContent==="امسح"){d.textContent="متأكد؟ دوس تاني";return}if(k==="money"){const b=bal(list("money").filter(x=>x.id!==id));if(b.w<0||b.h<0)return err("لو مسحتها الحساب هيبقى بالسالب.")}write(f.c,id,null);dl.close()};
   dl.showModal()}
-const COL={slot:"slots",exam:"exams",gift:"rewards"};
-["slot","exam","gift"].forEach(k=>{const dl=$("d"+k),err=dl.querySelector(".warn");
-  dl.querySelector("[data-x]").onclick=()=>dl.close();
-  dl.querySelector(".del").onclick=e=>{if(e.target.textContent==="حذف"){e.target.textContent="اضغط تاني للحذف";return}write(COL[k],edit.id,null);dl.close()};
-  dl.querySelector("form").onsubmit=e=>{e.preventDefault();let v;
-    if(k==="slot"){v={type:$("l-type").value,title:$("l-title").value.trim(),from:$("l-from").value,to:$("l-to").value,days:picked("l-days").map(Number)};
-      if(!v.title)return err.textContent="اكتب المادة أو الاسم.";if(mins(v.to)<=mins(v.from))return err.textContent="وقت النهاية لازم يكون بعد البداية.";if(!v.days.length)return err.textContent="اختار يوم واحد على الأقل."}
-    if(k==="exam"){const s=num($("e-score").value),m=num($("e-max").value);v={subject:$("e-sub").value.trim(),month:$("e-month").value,score:s,max:m,why:picked("e-why"),at:D.exams[edit.id]?.at||Date.now()};
-      if(!v.subject)return err.textContent="اكتب المادة.";if(!(m>0)||!(s>=0)||s>m)return err.textContent="راجع الدرجات: درجتك لازم تكون رقم من صفر للدرجة النهائية."}
-    if(k==="gift"){const c=num($("g-cost").value);v={title:$("g-title").value.trim(),cost:c};if(!v.title)return err.textContent="اكتب المكافأة.";if(!(c>0)||c%1)return err.textContent="اكتب عدد النقط رقم صحيح أكبر من صفر."}
-    write(COL[k],edit.id||uid(),v);dl.close()}});
+function chooser(){const dl=$("dlg"),a={g:"b",k:"hero",h:"short",s:0,...AV()};
+  const r=()=>{dl.innerHTML=`<h2>${D.profile.me?"غيّر شخصيتك":`أهلًا يا ${esc(first())}! اختار شخصيتك`}</h2><div class="seg"><button data-g="b" aria-pressed="${a.g==="b"}">ولد</button><button data-g="g" aria-pressed="${a.g==="g"}">بنت</button></div>
+  <div class="pickav">${Object.entries(ART.KINDS).map(([k,n])=>`<button data-k="${k}" aria-pressed="${a.k===k}" style="--k:${n[2]}55">${ART.avatar({...a,k},a.k===k?"wow":"happy")}${n[a.g==="g"?1:0]}</button>`).join("")}</div>
+  <div class="lab">الشعر</div><div class="seg">${ART.HAIR[a.g].map(([k,n])=>`<button data-h="${k}" aria-pressed="${a.h===k}">${n}</button>`).join("")}</div><div class="lab">لون البشرة</div><div class="seg">${ART.SKIN.map((c,i)=>`<button data-s="${i}" aria-pressed="${a.s===i}" aria-label="لون ${i+1}" style="background:${c};${a.s===i?"outline:4px solid #ff7a1a":""}"></button>`).join("")}</div>
+  <div class="act"><button class="go" data-ok1>هو ده!</button><button data-close>بعدين</button></div>`};r();
+  dl.onclick=e=>{const b=e.target.closest("button"),x=b?.dataset;if(!b||x.close!=null)return;if(x.g){a.g=x.g;a.h=ART.HAIR[x.g][0][0];r()}if(x.k){a.k=x.k;r()}if(x.h){a.h=x.h;r()}if(x.s){a.s=+x.s;r()}if(x.ok1!=null){write("profile","me",{...a});dl.close();toast("شكلك جامد!");confetti()}};
+  dl.addEventListener("close",()=>dl.onclick=null,{once:true});dl.showModal()}
 
-$("skip").onclick=()=>{skip=true;draw()};
-$("fsetup").onsubmit=async e=>{e.preventDefault();if(!ready)return;const E=t=>$("s-e").textContent=t;E("");
-  const sub=$("s-sub").value.split(/[،,]/).map(s=>s.trim()).filter(Boolean),a=$("s-a").value,b=$("s-b").value,c=mins($("s-c").value),n=+$("s-n").value;
-  if(!sub.length)return E("اكتب مادة واحدة على الأقل.");if(mins(b)<=mins(a))return E("نهاية المدرسة لازم تكون بعد بدايتها.");
-  if(c<mins(b))return E("خلّي المذاكرة تبدأ بعد المدرسة.");if(c+n*60-15>1439)return E("المذاكرة هتعدي نص الليل، ابدأ بدري أو قلل الجلسات.");
-  const jobs=[["slots",{type:"school",title:"المدرسة",from:a,to:b,days:[0,1,2,3,4]}]];let i=0;
-  for(const d of[6,0,1,2,3,4])for(let j=0;j<n;j++)jobs.push(["slots",{type:"study",title:sub[i++%sub.length],from:hm(c+j*60),to:hm(c+j*60+45),days:[d]}]);
-  if(!list("rewards").length)jobs.push(["rewards",{title:"حلقة أو فيلم",cost:40}],["rewards",{title:"ساعة لعب",cost:60}],["rewards",{title:"خروجة مع أصحابي",cost:250}]);
-  await Promise.all(jobs.map(([k,v])=>write(k,uid(),v)))};
+/* المكان والطمأنة */
+const LS="sp-out",Q=15*6e4,outState=()=>{try{const o=JSON.parse(localStorage.getItem(LS));return o?.u===NAME?o:null}catch(e){return null}},setOut=o=>{try{o?localStorage.setItem(LS,JSON.stringify(o)):localStorage.removeItem(LS)}catch(e){}};
+const where=()=>new Promise(r=>navigator.geolocation?navigator.geolocation.getCurrentPosition(p=>r({lat:p.coords.latitude,lng:p.coords.longitude,acc:p.coords.accuracy}),()=>r(null),{enableHighAccuracy:true,timeout:15000,maximumAge:30000}):r(null));
+const link=l=>l?`\nمكاني: https://maps.google.com/?q=${l.lat},${l.lng}`:"",waUrl=(p,t)=>`https://wa.me/${wa(p)}?text=${encodeURIComponent(t)}`;
+let busy=false;async function track(force){const o=outState();if(!o||busy||(!force&&o.sent&&Date.now()-o.sent<Q))return;busy=true;try{const l=await where();if(!l){say("مش عارفين نجيب مكانك. افتح الـGPS واسمح للموقع يستخدمه.",true)}else{await call("loc","POST",{kind:"track",...l});const n=outState();if(n)setOut({...n,sent:Date.now()});say("");if(tab==="fam"&&!$("dlg").open)draw()}}catch(e){say("مكانك ما اتبعتش. بص على النت.",true)}busy=false}
+setInterval(track,30000);document.addEventListener("visibilitychange",()=>document.hidden||track());
+async function goOut(){if(outState()){setOut(null);draw();try{await call("loc","POST",{kind:"home"});toast("حمد لله على السلامة!")}catch(e){say("ما عرفناش نبلّغهم إنك رجعت. بص على النت.",true)}}
+  else{setOut({u:NAME});draw();try{await call("loc","POST",{kind:"out"})}catch(e){}await track(true);if(outState()?.sent)toast(FAM.length?"مكانك اتبعت لحساب بابا وماما.":"مكانك اتسجل، بس لسه مفيش حساب أهل مربوط بيك.")}}
+const waBtns=t=>{const f=D.profile.family||{};return[["dad","بابا"],["mom","ماما"]].filter(x=>tel(f[x[0]])).map(([k,n])=>`<a class="btn grn" target="_blank" rel="noopener" href="${esc(waUrl(f[k],t))}">واتس ${n}</a>`).join("")};
+async function okay(){const dl=$("dlg");dl.innerHTML=`<h2>ثواني بنجيب مكانك…</h2><div class="act"><button data-close>خلاص</button></div>`;dl.showModal();const l=await where();if(!dl.open)return;let sent=true;try{await call("loc","POST",{kind:"ok",...l})}catch(e){sent=false}if(!dl.open)return;
+  const t=`أنا بخير يا بابا ويا ماما، ما تقلقوش عليا.${link(l)}`,b=waBtns(t);
+  dl.innerHTML=`<h2>${sent?(FAM.length?"وصلت لحسابهم في البرنامج":"ابعتها لهم واتس"):"ما وصلتش للبرنامج، ابعتها واتس"}</h2><p class="m">${l?"مكانك متضاف للرسالة.":"المكان مش متضاف. افتح الـGPS لو عايز تبعته."}</p><label for="ph">عايز تبعت صورتك كمان؟</label><input id="ph" type="file" accept="image/*" capture="user"><p class="warn" role="alert"></p>
+  <div class="act"><button class="go" data-share>ابعت الصورة والرسالة</button>${b}<button data-close>خلاص</button></div><p class="m" style="margin-top:10px">${b?"الواتس هيفتح والرسالة مكتوبة، دوس إرسال. الصورة بتتبعت من زرار الصورة بس.":"زوّد أرقام بابا وماما عشان يظهر زرار الواتس."}</p>`;
+  dl.querySelector("[data-share]").onclick=async()=>{const f=$("ph").files[0],er=x=>dl.querySelector(".warn").textContent=x;if(!f)return er("خد صورتك الأول.");const d={files:[f],text:t};if(!navigator.canShare?.(d))return er("موبايلك مش بيدعم إرسال الصورة من هنا. ابعت الرسالة وبعدها الصورة من الواتس.");try{await navigator.share(d);dl.close()}catch(e){if(e.name!=="AbortError")er("الصورة ما اتبعتتش، جرب تاني.")}}}
+function sos(){const dl=$("dlg"),f=D.profile.family||{},loc=where();let n=3,l=null,state="",poll,done=false;
+  const r=()=>{const t=`SOS! أنا محتاج مساعدة دلوقتي. كلّموني حالًا.${link(l)}`;dl.innerHTML=`<h2>${done?"اطلب المساعدة دلوقتي":`هنبعت لبابا وماما بعد ${n}`}</h2><p role="status">${state}</p><div class="act"><a class="btn red" href="tel:122">النجدة 122</a><a class="btn red" href="tel:123">الإسعاف 123</a>${[["dad","بابا"],["mom","ماما"]].filter(x=>tel(f[x[0]])).map(([k,m])=>`<a class="btn grn" href="tel:${tel(f[k])}">كلّم ${m}</a>`).join("")}${waBtns(t)}</div><p class="m" style="margin-top:12px">لو في خطر، كلّم 122 أو أقرب حد كبير تثق فيه على طول. ما تستناش رد من البرنامج.</p><div class="act"><button data-close>${done?"أنا بخير، اقفل":"لا، دوست بالغلط"}</button></div>`};r();dl.showModal();
+  const tick=setInterval(async()=>{if(--n>0)return r();clearInterval(tick);done=true;state="بنبعت مكانك…";r();l=await Promise.race([loc,new Promise(z=>setTimeout(()=>z(null),6000))]);
+    try{await call("loc","POST",{kind:"sos",...l});state=FAM.length?`اتبعت لحساب الأهل${l?" بمكانك":"، بس من غير المكان"}. مش هيشوفوه إلا لو البرنامج مفتوح عندهم، فكلّمهم كمان.`:"مفيش حساب أهل مربوط بيك، كلّمهم أو ابعت واتس.";poll=setInterval(async()=>{try{const s=(await call("family")).sosSeen;if(s&&dl.open){state=`${esc(s)} شاف طلبك وبيتصرف.`;r();clearInterval(poll)}}catch(e){}},10000)}catch(e){state="ما اتبعتش من البرنامج! كلّمهم تليفون دلوقتي."}if(dl.open)r()},1000);
+  dl.addEventListener("close",()=>{clearInterval(tick);clearInterval(poll)},{once:true})}
 
+/* الأزرار */
+document.addEventListener("submit",async e=>{if(e.target.id!=="fsetup")return;e.preventDefault();const E=t=>$("s-e").textContent=t,sub=$("s-sub").value.split(/[،,]/).map(s=>s.trim()).filter(Boolean),a=$("s-a").value,b=$("s-b").value,c=mins($("s-c").value),n=+$("s-n").value;
+  if(!sub.length)return E("اكتب مادة واحدة على الأقل.");if(mins(b)<=mins(a))return E("المدرسة بتخلص قبل ما تبدأ؟ راجع الوقت.");if(c<mins(b))return E("خلّي المذاكرة بعد المدرسة.");if(c+n*60-15>1439)return E("كده هتذاكر لنص الليل! ابدأ بدري أو قلل الجلسات.");
+  const J=[["slots",{type:"school",title:"المدرسة",from:a,to:b,days:[0,1,2,3,4]}]];let i=0;for(const d of[6,0,1,2,3,4])for(let j=0;j<n;j++)J.push(["slots",{type:"study",title:sub[i++%sub.length],from:hm(c+j*60),to:hm(c+j*60+45),days:[d]}]);
+  if(!list("rewards").length)J.push(["rewards",{title:"آيس كريم",cost:40,pic:"ice"}],["rewards",{title:"ساعة لعب",cost:60,pic:"game"}],["rewards",{title:"فيلم مع العيلة",cost:120,pic:"film"}],["rewards",{title:"خروجة مع صحابي",cost:250,pic:"out"}]);J.forEach(([k,v])=>write(k,uid(),v));toast("جدولك جاهز يا كبير!")});
+document.addEventListener("input",e=>{if(e.target.id==="q")document.querySelectorAll("[data-n]").forEach(x=>x.hidden=!x.dataset.n.includes(norm(e.target.value)))});
 document.addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;const x=b.dataset;
-  if(x.tab){tab=x.tab;draw()}
-  else if(x.day){const[y,m,d]=x.day.split("-");day=new Date(y,m-1,d);draw()}
-  else if(x.tick){const s=D.slots[x.tick],id=iso(day)+"_"+x.tick;if(s)write("done",id,D.done[id]?null:{type:s.type,title:s.title,mins:mins(s.to)-mins(s.from),pts:TYPE[s.type][1]})}
-  else if(x.new)open(x.new);else if(x.slot)open("slot",x.slot);else if(x.exam)open("exam",x.exam);else if(x.gift)open("gift",x.gift);
-  else if(x.more)open("slot",null,{title:x.more});
-  else if(x.claim){const r=D.rewards[x.claim];if(r&&balance()>=r.cost)write("claims",uid(),{title:r.title,cost:r.cost,date:iso(new Date()),at:Date.now()})}
-  else if(x.undo)write("claims",x.undo,null)});
-
-async function boot(h){
-  if(h?.tab){tab=h.tab;skip=!!h.skip}draw();
-  const slow=setTimeout(()=>ready||say("البيانات لسه ما وصلتش. اتأكد من النت.",true),10000),fail=()=>{clearTimeout(slow);say("تعذر تحميل البيانات. اقفل البرنامج وافتحه تاني.",true)};
-  try{db=await window.claude?.use("db");
-    if(!db){clearTimeout(slow);return say("الحفظ مش متاح هنا. افتح البرنامج وانت داخل بحسابك في Claude.",true)}
-    COLS.forEach(c=>db.collection(c).onSnapshot(q=>{
-      const live=!q.metadata?.fromCache,seen={};q.docs.forEach(d=>{seen[d.id]=1;if(!pend[c+"/"+d.id])D[c][d.id]=d.data()});
-      if(live){for(const id in D[c])if(!seen[id]&&!pend[c+"/"+id])delete D[c][id];got[c]=1}
-      if(!ready&&COLS.every(k=>got[k])){ready=true;clearTimeout(slow);say("");
-        if(h?.open){open(h.open.k,h.open.id);for(const i in h.vals){const el=$(i);if(el)typeof h.vals[i]==="boolean"?el.checked=h.vals[i]:el.value=h.vals[i]}}}
-      draw()},fail));
-  }catch(e){fail()}}
-const hot=window.claude?.hot;
-hot?.snapshot?.(()=>{const dl=document.querySelector("dialog[open]"),vals={};dl?.querySelectorAll("input,select").forEach(i=>vals[i.id]=i.type==="checkbox"?i.checked:i.value);return{tab,skip,open:dl?edit:null,vals}});
-if(hot?.ready)hot.ready(boot);else boot(hot?.data);
-setInterval(()=>{if(tab==="day"&&!document.querySelector("dialog[open]")&&!$("day").contains(document.activeElement))drawDay()},60000);
+  if(x.close!=null)b.closest("dialog").close();else if(b.closest("dialog"))return;
+  else if(!ready)return;else if(x.tab){tab=x.tab;draw();scrollTo(0,0)}else if(x.day){const[y,m,d]=x.day.split("-");day=new Date(y,m-1,d);draw()}
+  else if(x.tick){const s=D.slots[x.tick],id=iso(day)+"_"+x.tick;if(!s)return;const was=D.done[id];write("done",id,was?null:{type:s.type,title:s.title,mins:mins(s.to)-mins(s.from),pts:TYPE[s.type][1]});if(!was){const T=todoOn(day.getDay()),all=T.every(t=>D.done[iso(day)+"_"+t.id]);toast(all?"قفّلت اليوم كله! إيه الوحش ده!":rnd(["عاش يا بطل!","الله عليك!","جامد جدًا!","كده الشغل!","ولا حد يقدر عليك!"],Date.now())+` +${TYPE[s.type][1]}`);confetti(all?80:26)}}
+  else if(x.edit)open(x.edit,x.id,x.pre);else if(x.claim){const r=D.rewards[x.claim];if(r&&balance()>=r.cost){write("claims",uid(),{title:r.title,cost:r.cost,date:iso(new Date()),at:Date.now()});toast("تستاهلها! مبروك عليك.");confetti(60)}}
+  else if(x.undo)write("claims",x.undo,null);else if(x.skip!=null){skip=true;draw()}else if(x.show!=null){show=!show;draw()}else if(x.av!=null||b.id==="me")chooser();else if(x.out!=null)goOut();else if(x.ok!=null)okay();else if(x.sos!=null)sos()});
+draw();
+(async()=>{try{const m=await call("me");if(m.role!=="student")return location.replace(m.role==="admin"?"admin.html":"parent.html");NAME=m.name;const[d,f]=await Promise.all([call("data"),call("family")]);COLS.forEach(c=>D[c]=d[c]||{});FAM=f.parents;ready=true;say("");draw();if(!D.profile.me)chooser();track()}catch(e){say("مش عارفين نوصل للسيرفر. بص على النت وافتح الصفحة تاني.",true)}})();
+setInterval(()=>{if(ready&&tab==="day"&&list("slots").length&&!document.querySelector("dialog[open]")&&!$("main").contains(document.activeElement))draw()},60000);
 }
 </script>
 </body>
