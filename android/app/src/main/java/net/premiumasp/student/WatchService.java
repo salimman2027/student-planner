@@ -54,10 +54,11 @@ public class WatchService extends Service {
 
     void poll() {
         if (!running) return;
+        long t0 = SystemClock.elapsedRealtime(); boolean ok = false;
         SharedPreferences p = Net.prefs(this); NotificationManager nm = getSystemService(NotificationManager.class);
         try {
             long after = p.getLong("alert", -1);
-            Net.Res r = Net.call("alerts?v=3" + (after >= 0 ? "&after=" + after : ""), null);
+            Net.Res r = Net.call("alerts?v=3" + (after >= 0 ? "&after=" + after : "") + (kid() ? "&wait=25" : ""), null);
             if (r.code == 401 || r.code == 403) {
                 nm.notify(3, nb("info").setContentTitle("المتابعة وقفت").setContentText("افتح التطبيق وسجّل دخولك تاني عشان الإشعارات توصلك").setAutoCancel(true).build());
                 p.edit().putBoolean("watch", false).apply(); running = false; stopSelf(); MainActivity.changed(); return;
@@ -68,6 +69,7 @@ public class WatchService extends Service {
             for (int i = 0; i < a.length(); i++) {
                 JSONObject x = a.getJSONObject(i); String n = x.getString("name"), k = x.getString("kind"); boolean sos = k.equals("sos");
                 boolean ring = k.equals("ring"), chat = ring || k.equals("text") || k.equals("voice");
+                if (chat && MainActivity.front) continue; // البرنامج مفتوح وبيعرضها بنفسه
                 Notification.Builder b = nb(ring ? "ring" : chat ? "chat" : sos ? "sos" : k.equals("ride") || k.equals("report") || k.equals("signup") ? "ride" : "info").setAutoCancel(true)
                         .setContentTitle(sos ? "SOS! " + n + " محتاج مساعدة" : n)
                         .setContentText(k.equals("signup") ? "طالب جديد عايز حساب. افتح ووافق أو ارفض" : ring ? "بيرن عليك! افتح ورد عليه" : chat ? (k.equals("voice") ? "بعتلك رسالة صوت" : "بعتلك رسالة") : k.equals("report") ? "بلّغ عن رسالة ضايقته، افتح وشوفها" : sos ? "افتح التطبيق وشوف مكانه وكلّمه حالًا" : k.equals("ok") ? "بيطمّنك إنه بخير" : k.equals("out") ? "نزل من البيت" : k.equals("ride") ? "عايز حد ياخده. افتح وشوف مكانه" : "وصل البيت بالسلامة");
@@ -80,9 +82,9 @@ public class WatchService extends Service {
             }
             p.edit().putLong("alert", last).apply();
             if (bad >= 3) nm.notify(2, keep(on()));
-            bad = 0;
+            bad = 0; ok = true;
         } catch (Exception e) { if (++bad == 3) nm.notify(2, keep("النت فاصل، الإشعارات مش هتوصل دلوقتي")); }
-        h.postDelayed(this::poll, kid() ? 25_000 : 60_000);
+        h.postDelayed(this::poll, kid() ? ok && SystemClock.elapsedRealtime() - t0 > 3000 ? 500 : ok ? 4_000 : 25_000 : 60_000);
     }
 
     @Override public void onDestroy() {

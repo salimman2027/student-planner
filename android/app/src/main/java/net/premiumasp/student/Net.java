@@ -20,7 +20,7 @@ class Net {
         if (ck == null || !ck.contains("sp_session=")) { r.code = 401; return r; }
         HttpURLConnection c = (HttpURLConnection) new URL(BASE + "api/" + path).openConnection();
         try {
-            c.setConnectTimeout(15000); c.setReadTimeout(15000); c.setInstanceFollowRedirects(false);
+            c.setConnectTimeout(15000); c.setReadTimeout(path.contains("wait=") ? 40000 : 15000); c.setInstanceFollowRedirects(false);
             c.setRequestProperty("Cookie", ck);
             if (json != null) {
                 c.setRequestMethod("POST"); c.setDoOutput(true); c.setRequestProperty("Content-Type", "application/json");

@@ -179,8 +179,9 @@ public class MainActivity extends Activity {
             if (t != null && !t.isEmpty()) web.evaluateJavascript("window.nativeSpeech&&nativeSpeech(" + org.json.JSONObject.quote(t.get(0)) + ")", null);
         }
     }
-    @Override protected void onResume() { super.onResume(); changed(); }
-    @Override protected void onPause() { super.onPause(); CookieManager.getInstance().flush(); }
+    static volatile boolean front = false;
+    @Override protected void onResume() { super.onResume(); front = true; changed(); }
+    @Override protected void onPause() { super.onPause(); front = false; CookieManager.getInstance().flush(); }
     @Override protected void onDestroy() { if (self.get() == this) self = new WeakReference<>(null); web.destroy(); super.onDestroy(); }
     @Override public void onBackPressed() { if (web.canGoBack()) web.goBack(); else super.onBackPressed(); }
 }

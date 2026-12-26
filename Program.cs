@@ -3,6 +3,8 @@ using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
 using System.Text.RegularExpressions;
+using System.Threading.Channels;
+using Microsoft.AspNetCore.Http.Features;
 using Microsoft.Data.Sqlite;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -97,6 +99,7 @@ User? Me(HttpContext x)
 }
 
 // محاولات الدخول الغلط: 8 كل 10 دقايق لكل اسم من نفس العنوان، و40 للعنوان كله
+var hub = new ConcurrentDictionary<string, ConcurrentDictionary<Guid, Channel<string>>>();
 var fails = new ConcurrentDictionary<string, (int n, DateTime until)>();
 bool Blocked(string k, int max) => fails.TryGetValue(k, out var f) && f.until > DateTime.UtcNow && f.n >= max;
 void Fail(string k)
@@ -443,8 +446,21 @@ app.MapGet("/api/children/{id}/report", (HttpContext x, string id) =>
     return Results.Json(d);
 });
 // التطبيق بيسأل هنا عن أي جديد عشان يطلّع إشعار لولي الأمر
-app.MapGet("/api/alerts", (HttpContext x, long? after, int? v) =>
+app.MapGet("/api/alerts", async (HttpContext x, long? after, int? v, int? wait) =>
 {
+    // لو مفيش جديد بنستنى شوية قبل الرد، عشان الرن يوصل في ساعته
+    if (Cur(x).Role == "student" && wait > 0 && after is not null)
+    {
+        var (sid, box) = Sub(Cur(x).Id);
+        try
+        {
+            bool any; using (var w = Open()) any = (long)Cmd(w, "SELECT COUNT(*) FROM Msgs g JOIN ChatMembers m ON m.ChatId=g.ChatId AND m.UserId=$u WHERE g.Id>$a AND g.Id>m.Seen AND g.UserId<>$u", ("$u", Cur(x).Id), ("$a", after)).ExecuteScalar()! > 0;
+            using var ct = CancellationTokenSource.CreateLinkedTokenSource(x.RequestAborted, app.Lifetime.ApplicationStopping); ct.CancelAfter(TimeSpan.FromSeconds(Math.Min(wait.Value, 25)));
+            while (!any) any = (await box.Reader.ReadAsync(ct.Token)).StartsWith("{\"t\":\"m\"");
+        }
+        catch (Exception e) when (e is OperationCanceledException or ChannelClosedException) { }
+        finally { Unsub(Cur(x).Id, sid); }
+    }
     using var c = Open(); var l = new List<object>();
     if (Cur(x).Role == "student")
     {
@@ -497,10 +513,43 @@ app.MapGet("/api/talk", (HttpContext x) =>
         while (r.Read()) buddies.Add(new { id = r.GetString(0), name = r.GetString(1), avatar = r.IsDBNull(2) ? (JsonElement?)null : JsonSerializer.Deserialize<JsonElement>(r.GetString(2)) });
     using (var r = Cmd(c, @"SELECT h.Id,h.Name,h.Pair,(SELECT GROUP_CONCAT(u.Name,'، ') FROM ChatMembers m JOIN Users u ON u.Id=m.UserId WHERE m.ChatId=h.Id AND m.UserId<>$m),
         (SELECT COUNT(*) FROM Msgs g WHERE g.ChatId=h.Id AND g.Id>x.Seen AND g.UserId<>$m),
-        (SELECT MAX(g.Id) FROM Msgs g WHERE g.ChatId=h.Id AND g.Id>x.Seen AND g.UserId<>$m AND g.Kind='ring' AND g.At>$t), COALESCE((SELECT MAX(Id) FROM Msgs WHERE ChatId=h.Id),0) L
+        (SELECT MAX(g.Id) FROM Msgs g WHERE g.ChatId=h.Id AND g.Id>x.Seen AND g.UserId<>$m AND g.Kind='ring' AND g.At>$t), COALESCE((SELECT MAX(Id) FROM Msgs WHERE ChatId=h.Id),0) L,
+        (SELECT Kind FROM Msgs WHERE ChatId=h.Id ORDER BY Id DESC LIMIT 1),(SELECT CASE WHEN Kind='text' THEN substr(Body,1,80) ELSE '' END FROM Msgs WHERE ChatId=h.Id ORDER BY Id DESC LIMIT 1)
         FROM Chats h JOIN ChatMembers x ON x.ChatId=h.Id AND x.UserId=$m ORDER BY L DESC", ("$m", me), ("$t", DateTime.UtcNow.AddMinutes(-2).ToString("yyyy-MM-ddTHH:mm:ssZ"))).ExecuteReader())
-        while (r.Read()) { var pair = r.GetInt64(2) == 1; var who = r.IsDBNull(3) ? "" : r.GetString(3); chats.Add(new { id = r.GetString(0), name = pair ? who == "" ? "صاحبك خرج" : who : r.GetString(1), pair, members = who, unread = r.GetInt64(4), ring = r.IsDBNull(5) ? (long?)null : r.GetInt64(5) }); }
+        while (r.Read()) { var pair = r.GetInt64(2) == 1; var who = r.IsDBNull(3) ? "" : r.GetString(3); chats.Add(new { id = r.GetString(0), name = pair ? who == "" ? "صاحبك خرج" : who : r.GetString(1), pair, members = who, unread = r.GetInt64(4), ring = r.IsDBNull(5) ? (long?)null : r.GetInt64(5), last = r.GetInt64(6), kind = r.IsDBNull(7) ? "" : r.GetString(7), text = r.IsDBNull(8) ? "" : r.GetString(8) }); }
     return Results.Json(new { buddies, chats });
+});
+// القناة المباشرة: كل موبايل فاتح البرنامج ليه صندوق في الذاكرة، والصوت المباشر بيعدّي منه من غير ما يتخزن
+(Guid, Channel<string>) Sub(string u)
+{
+    var id = Guid.NewGuid(); var ch = Channel.CreateBounded<string>(new BoundedChannelOptions(200) { FullMode = BoundedChannelFullMode.DropOldest });
+    hub.GetOrAdd(u, _ => new())[id] = ch; return (id, ch);
+}
+void Unsub(string u, Guid id) { if (hub.TryGetValue(u, out var m)) m.TryRemove(id, out _); }
+int Push(SqliteConnection c, string chat, User me, Func<string, string> ev)
+{
+    var g = Cmd(c, "SELECT CASE WHEN Pair=1 THEN '' ELSE Name END FROM Chats WHERE Id=$c", ("$c", chat)).ExecuteScalar() as string ?? ""; string? text = null; var n = 0;
+    using var r = Cmd(c, "SELECT u.Id FROM ChatMembers m JOIN Users u ON u.Id=m.UserId AND u.Active=1 AND u.TalkOff=0 WHERE m.ChatId=$c AND u.Id<>$u", ("$c", chat), ("$u", me.Id)).ExecuteReader();
+    while (r.Read()) if (hub.TryGetValue(r.GetString(0), out var boxes) && !boxes.IsEmpty) { n++; text ??= ev(g); foreach (var b in boxes.Values) b.Writer.TryWrite(text); }
+    return n;
+}
+app.MapGet("/api/talk/live", async (HttpContext x) =>
+{
+    var me = Cur(x).Id; if (hub.TryGetValue(me, out var have) && have.Count >= 8) { x.Response.StatusCode = 429; return; }
+    x.Response.ContentType = "text/event-stream"; x.Response.Headers.CacheControl = "no-store, no-transform"; x.Features.Get<IHttpResponseBodyFeature>()?.DisableBuffering();
+    var (id, box) = Sub(me);
+    try
+    {
+        // كل 10 دقايق بيتصل من جديد، فلو الحساب اتقفل القناة بتقفل
+        using var ct = CancellationTokenSource.CreateLinkedTokenSource(x.RequestAborted, app.Lifetime.ApplicationStopping); ct.CancelAfter(TimeSpan.FromMinutes(10));
+        async Task Put(string s) { await x.Response.WriteAsync("data: " + s + "\n\n", ct.Token); await x.Response.Body.FlushAsync(ct.Token); }
+        await Put("{\"t\":\"hi\"}"); var next = box.Reader.ReadAsync(ct.Token).AsTask();
+        while (true)
+            if (await Task.WhenAny(next, Task.Delay(15000, ct.Token)) == next) { await Put(await next); next = box.Reader.ReadAsync(ct.Token).AsTask(); }
+            else { ct.Token.ThrowIfCancellationRequested(); await Put("{\"t\":\"p\"}"); }
+    }
+    catch (Exception e) when (e is OperationCanceledException or IOException) { }
+    finally { Unsub(me, id); }
 });
 bool Buddy(SqliteConnection c, string a, string b) => (long)Cmd(c, "SELECT COUNT(*) FROM Buddies WHERE A=$a AND B=$b", ("$a", a), ("$b", b)).ExecuteScalar()! > 0;
 bool InChat(SqliteConnection c, string chat, string u) => (long)Cmd(c, "SELECT COUNT(*) FROM ChatMembers WHERE ChatId=$c AND UserId=$u", ("$c", chat), ("$u", u)).ExecuteScalar()! > 0;
@@ -525,8 +574,8 @@ app.MapDelete("/api/talk/buddy/{id}", (HttpContext x, string id) =>
 app.MapGet("/api/talk/chat/{id}", (HttpContext x, string id, long? after) =>
 {
     using var c = Open(); var me = Cur(x).Id; if (!InChat(c, id, me)) return Err(404, "الجروب ده مش موجود."); var l = new List<object>(); long last = after ?? 0;
-    using (var r = Cmd(c, "SELECT * FROM (SELECT g.Id,g.At,g.Kind,CASE WHEN g.Kind='voice' THEN '' ELSE g.Body END,u.Name,g.UserId=$m,(SELECT Data FROM Docs WHERE UserId=u.Id AND Col='profile' AND Id='me') FROM Msgs g JOIN Users u ON u.Id=g.UserId WHERE g.ChatId=$c AND g.Id>$a ORDER BY g.Id DESC LIMIT 80) ORDER BY 1", ("$m", me), ("$c", id), ("$a", last)).ExecuteReader())
-        while (r.Read()) { last = r.GetInt64(0); l.Add(new { id = last, at = r.GetString(1), kind = r.GetString(2), text = r.GetString(3), name = r.GetString(4).Split(' ')[0], me = r.GetInt64(5) == 1, avatar = r.IsDBNull(6) ? (JsonElement?)null : JsonSerializer.Deserialize<JsonElement>(r.GetString(6)) }); }
+    using (var r = Cmd(c, "SELECT * FROM (SELECT g.Id,g.At,g.Kind,g.Body,u.Name,g.UserId=$m,(SELECT Data FROM Docs WHERE UserId=u.Id AND Col='profile' AND Id='me') FROM Msgs g JOIN Users u ON u.Id=g.UserId WHERE g.ChatId=$c AND g.Id>$a ORDER BY g.Id DESC LIMIT 80) ORDER BY 1", ("$m", me), ("$c", id), ("$a", last)).ExecuteReader())
+        while (r.Read()) { last = r.GetInt64(0); l.Add(new { id = last, at = r.GetString(1), kind = r.GetString(2), text = r.GetString(2) == "voice" ? "" : r.GetString(3), s = r.GetString(2) == "voice" && r.GetString(3).Split('|') is { Length: 2 } sp ? sp[1] : null, name = r.GetString(4).Split(' ')[0], me = r.GetInt64(5) == 1, avatar = r.IsDBNull(6) ? (JsonElement?)null : JsonSerializer.Deserialize<JsonElement>(r.GetString(6)) }); }
     if (l.Count > 0) Cmd(c, "UPDATE ChatMembers SET Seen=MAX(Seen,$l) WHERE ChatId=$c AND UserId=$u", ("$l", last), ("$c", id), ("$u", me)).ExecuteNonQuery();
     return Results.Json(l);
 });
@@ -540,22 +589,34 @@ IResult Post(HttpContext x, string id, string kind, string body, byte[]? voice)
         if ((long)Cmd(c, "SELECT COUNT(*) FROM Msgs WHERE UserId=$u AND ChatId=$c AND Kind='ring' AND At>$t", ("$u", me), ("$c", id), ("$t", Ago(60))).ExecuteScalar()! > 0) return Err(429, "لسه رانن حالًا، استنى دقيقة.");
     }
     var n = (long)Cmd(c, "INSERT INTO Msgs(ChatId,UserId,At,Kind,Body,Voice) VALUES($c,$u,$t,$k,$b,$v) RETURNING Id", ("$c", id), ("$u", me), ("$t", Now()), ("$k", kind), ("$b", body), ("$v", voice)).ExecuteScalar()!;
-    Cmd(c, "DELETE FROM Msgs WHERE At<$t", ("$t", Ago(7 * 86400))).ExecuteNonQuery(); return Results.Json(new { id = n });
+    Cmd(c, "DELETE FROM Msgs WHERE At<$t", ("$t", Ago(7 * 86400))).ExecuteNonQuery();
+    Push(c, id, Cur(x), g => JsonSerializer.Serialize(new { t = "m", c = id, id = n, k = kind, n = Cur(x).Name.Split(' ')[0], g, x = kind == "text" ? body.Length > 80 ? body[..80] : body : "", s = kind == "voice" && body.Split('|') is { Length: 2 } sp ? sp[1] : null }));
+    return Results.Json(new { id = n });
 }
 app.MapPost("/api/talk/chat/{id}", (HttpContext x, string id, JsonElement b) =>
 {
     if (Str(b, "kind") == "ring") return Post(x, id, "ring", "", null);
     var t = Str(b, "text").Trim(); return t.Length is 0 or > 1000 ? Err(400, "اكتب رسالة لحد 1000 حرف.") : Post(x, id, "text", t, null);
 });
-app.MapPost("/api/talk/chat/{id}/voice", async (HttpContext x, string id) =>
+var flow = new ConcurrentDictionary<string, (long win, int n)>();
+static bool Sid(string? s) => s is not null && Regex.IsMatch(s, @"^[a-z0-9]{6,30}\z");
+app.MapPost("/api/talk/chat/{id}/live", async (HttpContext x, string id, string? s, int? i, int? e) =>
+{
+    var me = Cur(x); if (!Sid(s) || i is not (>= 0 and < 1000)) return Err(400, "الطلب ناقص.");
+    var w = DateTimeOffset.UtcNow.ToUnixTimeSeconds() / 10; if (flow.AddOrUpdate(me.Id, (w, 1), (_, f) => f.win == w ? (w, f.n + 1) : (w, 1)).n > 70) return Err(429, "براحة شوية!");
+    using var m = new MemoryStream(); await x.Request.Body.CopyToAsync(m); if (m.Length > 32000) return Err(400, "الصوت طويل زيادة.");
+    using var c = Open(); if (!InChat(c, id, me.Id)) return Err(404, "الجروب ده مش موجود.");
+    return Results.Json(new { n = Push(c, id, me, g => JsonSerializer.Serialize(new { t = "a", c = id, n = me.Name.Split(' ')[0], g, s, i, e = e == 1 ? 1 : 0, d = Convert.ToBase64String(m.ToArray()) })) });
+});
+app.MapPost("/api/talk/chat/{id}/voice", async (HttpContext x, string id, string? s) =>
 {
     var type = (x.Request.ContentType ?? "").Split(';')[0].Trim(); if (!audio.Contains(type)) return Err(400, "نوع التسجيل مش مدعوم.");
-    using var m = new MemoryStream(); await x.Request.Body.CopyToAsync(m); if (m.Length is < 200 or > 400 * 1024) return Err(400, "التسجيل قصير أو طويل زيادة."); return Post(x, id, "voice", type, m.ToArray());
+    using var m = new MemoryStream(); await x.Request.Body.CopyToAsync(m); if (m.Length is < 200 or > 400 * 1024) return Err(400, "التسجيل قصير أو طويل زيادة."); return Post(x, id, "voice", Sid(s) ? type + "|" + s : type, m.ToArray());
 });
 app.MapGet("/api/talk/voice/{n:long}", (HttpContext x, long n) =>
 {
     using var c = Open(); using var r = Cmd(c, "SELECT g.Body,g.Voice FROM Msgs g JOIN ChatMembers m ON m.ChatId=g.ChatId AND m.UserId=$u WHERE g.Id=$i AND g.Kind='voice'", ("$u", Cur(x).Id), ("$i", n)).ExecuteReader();
-    return r.Read() ? Results.Bytes((byte[])r.GetValue(1), r.GetString(0), enableRangeProcessing: true) : Err(404, "التسجيل اتمسح.");
+    return r.Read() ? Results.Bytes((byte[])r.GetValue(1), r.GetString(0).Split('|')[0], enableRangeProcessing: true) : Err(404, "التسجيل اتمسح.");
 });
 // البلاغ بيوصل لولي أمر الطالب نفسه
 app.MapPost("/api/talk/report/{n:long}", (HttpContext x, long n) =>
