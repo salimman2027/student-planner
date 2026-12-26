@@ -11,7 +11,7 @@ import org.json.JSONArray;
 public class ScreenTime extends BroadcastReceiver {
     static boolean allowed(Context c) {
         AppOpsManager a = c.getSystemService(AppOpsManager.class);
-        return a.checkOpNoThrow(AppOpsManager.OPSTR_GET_USAGE_STATS, Process.myUid(), c.getPackageName()) == AppOpsManager.MODE_ALLOWED;
+        return a.checkOpNoThrow(AppOpsManager.OPSTR_GET_USAGE_STATS, android.os.Process.myUid(), c.getPackageName()) == AppOpsManager.MODE_ALLOWED;
     }
     static long midnight() { Calendar d = Calendar.getInstance(); d.set(Calendar.HOUR_OF_DAY, 0); d.set(Calendar.MINUTE, 0); d.set(Calendar.SECOND, 0); d.set(Calendar.MILLISECOND, 0); return d.getTimeInMillis(); }
 
