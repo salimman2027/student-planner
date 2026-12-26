@@ -57,7 +57,8 @@ dialog{width:min(480px,calc(100% - 20px));max-height:92dvh;overflow:auto;border:
 .tiles{display:grid;grid-template-columns:1fr 1fr;gap:12px}.tiles .btn,.tiles button{min-height:120px;flex-direction:column;color:var(--d);border-color:var(--d);font-size:17px;text-align:center}.tiles .pic{width:40px;height:40px}
 .up{display:flex;align-items:center;gap:12px;background:#c4a6ff;color:var(--d);border:3px solid var(--d);border-radius:18px;padding:8px 14px;margin-bottom:12px}.up b{flex:1}.up .big{font-size:26px}
 .tm{display:flex;align-items:center;gap:12px;padding:6px 0}.tm .av{width:52px;background:#8fdcff;border:2px solid var(--d);border-radius:12px}.tm b{flex:1}.tm .medal{width:34px}
-#foc{text-align:center}#foc .av{width:150px}#foc .big{font-size:64px;line-height:1.2;direction:ltr}
+#foc{text-align:center}#foc .av{width:150px}#foc .seg{flex-wrap:wrap}#foc .seg button{flex:1 1 40%}#foc input[type=range]{padding:0;border:0;accent-color:#ff7a1a}
+#foc .big{font-size:64px;line-height:1.2;direction:ltr}
 .cf{position:fixed;z-index:20;top:-20px;width:11px;height:16px;pointer-events:none;animation:fall 1.9s ease-in forwards}@keyframes fall{to{transform:translateY(105vh) rotate(700deg)}}
 #win{text-align:center}#win .medal{width:150px}
 </style>
@@ -71,7 +72,7 @@ dialog{width:min(480px,calc(100% - 20px));max-height:92dvh;overflow:auto;border:
 <div id="toast" role="status"></div>
 <datalist id="subs"></datalist>
 <dialog id="dlg"></dialog><dialog id="foc"></dialog><dialog id="win"></dialog>
-<script src="art.js"></script><script src="vault.js"></script><script src="trips.js"></script>
+<script src="art.js"></script><script src="vault.js"></script><script src="trips.js"></script><script src="music.js"></script>
 <script>
 {
 const $=i=>document.getElementById(i),p2=n=>String(n).padStart(2,"0"),esc=s=>String(s??"").replace(/[&<>"']/g,c=>"&#"+c.charCodeAt(0)+";");
@@ -299,17 +300,23 @@ document.addEventListener("click",async e=>{const x=e.target.closest("button")?.
 
 /* جلسة التركيز */
 const FL="sp-focus",fget=()=>{try{const f=JSON.parse(localStorage.getItem(FL));return f?.u===NAME?f:null}catch(e){return null}},fset=f=>{try{f?localStorage.setItem(FL,JSON.stringify(f)):localStorage.removeItem(FL)}catch(e){}};
-let FM=null,ac,wl;const beep=()=>{try{[0,.25,.5].forEach(t=>{const o=ac.createOscillator(),g=ac.createGain();o.frequency.value=880;g.gain.value=.15;o.connect(g).connect(ac.destination);o.start(ac.currentTime+t);o.stop(ac.currentTime+t+.15)})}catch(e){}};
+let FM=null,ac,wl;
+/* موسيقى المذاكرة: الاختيار ودرجة الصوت بيتحفظوا على الجهاز */
+const MS=(()=>{try{return{k:"calm",v:50,...JSON.parse(localStorage.getItem("sp-music"))}}catch(e){return{k:"calm",v:50}}})();MUSIC.vol=MS.v/100;
+const musUI=on=>`<div class="lab">تحب تسمع إيه وانت بتذاكر؟</div><div class="seg">${[["","من غير صوت"],...Object.entries(MUSIC.K)].map(([k,n])=>`<button type="button" data-mu="${k}" aria-pressed="${(on?MUSIC.now||"":MS.k)===k}">${n}</button>`).join("")}</div><label for="mv">الصوت</label><input id="mv" type="range" min="5" max="100" value="${MS.v}">`;
+const musSave=()=>{try{localStorage.setItem("sp-music",JSON.stringify(MS))}catch(e){}};
+$("foc").addEventListener("input",e=>{if(e.target.id!=="mv")return;MS.v=+e.target.value;MUSIC.vol=MS.v/100;musSave()});
+$("foc").addEventListener("click",e=>{const b=e.target.closest("[data-mu]");if(!b)return;MS.k=b.dataset.mu;musSave();$("foc").querySelectorAll("[data-mu]").forEach(x=>x.setAttribute("aria-pressed",x===b));if(FM?.m==="work"||MUSIC.now){try{MS.k?MUSIC.play(MS.k):MUSIC.stop()}catch(x){}}});const beep=()=>{try{[0,.25,.5].forEach(t=>{const o=ac.createOscillator(),g=ac.createGain();o.frequency.value=880;g.gain.value=.15;o.connect(g).connect(ac.destination);o.start(ac.currentTime+t);o.stop(ac.currentTime+t+.15)})}catch(e){}};
 const awake=async()=>{try{wl=await navigator.wakeLock?.request("screen")}catch(e){}};
 function focus(){const d=$("foc"),S=[...new Set([...slotsOn(new Date().getDay()).filter(s=>s.type==="study").map(s=>s.title),...list("slots").filter(s=>s.type==="study").map(s=>s.title)])];FM=fget();if(FM){d.open||d.showModal();awake();return ftick()}
-  d.innerHTML=`${ART.avatar(AV(),"happy")}<h2>25 دقيقة تركيز، والموبايل بعيد</h2><label for="fs" style="text-align:start">هنذاكر إيه؟</label><input id="fs" list="subs" maxlength="60" value="${esc(S[0]||"")}"><p class="warn"></p><div class="act" style="justify-content:center"><button class="go" id="fgo">يلا نبدأ</button><button data-close>بعدين</button></div><p class="m" style="margin-top:8px">لو كمّلتها ليك 5 نجوم، لحد 4 جلسات في اليوم.</p>`;
-  $("fgo").onclick=()=>{const t=$("fs").value.trim();if(!t)return d.querySelector(".warn").textContent="اكتب المادة الأول.";try{ac=new AudioContext()}catch(e){}FM={u:NAME,t,m:"work",end:Date.now()+25*6e4};fset(FM);awake();ftick()};d.showModal()}
+  d.innerHTML=`${ART.avatar(AV(),"happy")}<h2>25 دقيقة تركيز، والموبايل بعيد</h2><label for="fs" style="text-align:start">هنذاكر إيه؟</label><input id="fs" list="subs" maxlength="60" value="${esc(S[0]||"")}">${musUI()}<p class="warn"></p><div class="act" style="justify-content:center"><button class="go" id="fgo">يلا نبدأ</button><button data-close>بعدين</button></div><p class="m" style="margin-top:8px">لو كمّلتها ليك 5 نجوم، لحد 4 جلسات في اليوم.</p>`;
+  $("fgo").onclick=()=>{const t=$("fs").value.trim();if(!t)return d.querySelector(".warn").textContent="اكتب المادة الأول.";try{ac=MUSIC.ctx();if(MS.k)MUSIC.play(MS.k)}catch(e){}FM={u:NAME,t,m:"work",end:Date.now()+25*6e4};fset(FM);awake();ftick()};d.showModal()}
 function ftick(){const d=$("foc");if(!FM||!d.open)return;const L=Math.max(0,Math.ceil((FM.end-Date.now())/1000));
-  if(!L){beep();const w=FM.m==="work",t=FM.t;FM=null;fset(null);if(w){const k=iso(new Date()),n=Object.entries(D.done).filter(([i,x])=>i.startsWith(k)&&x.type==="focus").length,p=n<4?5:0;d.innerHTML=`${ART.avatar(AV(),"wow")}<h2>عاش! خلصت 25 دقيقة ${esc(t)}</h2><p>${p?"كسبت 5 نجوم. ":"كفاية نجوم تركيز النهارده، بس الشغل كله محسوب. "}قوم اتحرك واشرب ميه.</p><div class="act" style="justify-content:center"><button class="go" id="fbr">بريك 5 دقايق</button><button data-close>كفاية كده</button></div>`;$("fbr").onclick=()=>{FM={u:NAME,t,m:"break",end:Date.now()+5*6e4};fset(FM);ftick()};write("done",k+"_f"+uid(),{type:"focus",title:t,mins:25,pts:p});confetti(60)}
+  if(!L){MUSIC.stop();beep();const w=FM.m==="work",t=FM.t;FM=null;fset(null);if(w){const k=iso(new Date()),n=Object.entries(D.done).filter(([i,x])=>i.startsWith(k)&&x.type==="focus").length,p=n<4?5:0;d.innerHTML=`${ART.avatar(AV(),"wow")}<h2>عاش! خلصت 25 دقيقة ${esc(t)}</h2><p>${p?"كسبت 5 نجوم. ":"كفاية نجوم تركيز النهارده، بس الشغل كله محسوب. "}قوم اتحرك واشرب ميه.</p><div class="act" style="justify-content:center"><button class="go" id="fbr">بريك 5 دقايق</button><button data-close>كفاية كده</button></div>`;$("fbr").onclick=()=>{FM={u:NAME,t,m:"break",end:Date.now()+5*6e4};fset(FM);ftick()};write("done",k+"_f"+uid(),{type:"focus",title:t,mins:25,pts:p});confetti(60)}
     else{d.innerHTML=`${ART.avatar(AV(),"happy")}<h2>البريك خلص! جلسة كمان؟</h2><div class="act" style="justify-content:center"><button class="go" id="fag">يلا</button><button data-close>كفاية النهارده</button></div>`;$("fag").onclick=()=>{d.close();focus()}}return}
-  if(d.dataset.m!==FM.m+FM.end){d.dataset.m=FM.m+FM.end;d.innerHTML=`${ART.avatar(AV(),FM.m==="work"?"happy":"sleep")}<h2>${FM.m==="work"?"بنذاكر "+esc(FM.t):"بريك يا كبير"}</h2><p class="big" id="fc" role="timer"></p><div class="act" style="justify-content:center"><button id="fst">${FM.m==="work"?"وقّف الجلسة":"خلّص البريك"}</button></div>`;$("fst").onclick=()=>{if(FM?.m==="work"&&$("fst").textContent==="وقّف الجلسة"){$("fst").textContent="متأكد؟ مش هتتحسب";return}FM=null;fset(null);d.close()}}
+  if(d.dataset.m!==FM.m+FM.end){d.dataset.m=FM.m+FM.end;d.innerHTML=`${ART.avatar(AV(),FM.m==="work"?"happy":"sleep")}<h2>${FM.m==="work"?"بنذاكر "+esc(FM.t):"بريك يا كبير"}</h2><p class="big" id="fc" role="timer"></p>${FM.m==="work"?musUI(1):""}<div class="act" style="justify-content:center"><button id="fst">${FM.m==="work"?"وقّف الجلسة":"خلّص البريك"}</button></div>`;$("fst").onclick=()=>{if(FM?.m==="work"&&$("fst").textContent==="وقّف الجلسة"){$("fst").textContent="متأكد؟ مش هتتحسب";return}FM=null;fset(null);d.close()}}
   $("fc").textContent=p2(Math.floor(L/60))+":"+p2(L%60)}
-setInterval(()=>ftick(),1000);$("foc").addEventListener("cancel",e=>{if(FM)e.preventDefault()});$("foc").addEventListener("close",()=>{wl?.release?.();delete $("foc").dataset.m});
+setInterval(()=>ftick(),1000);$("foc").addEventListener("cancel",e=>{if(FM)e.preventDefault()});$("foc").addEventListener("close",()=>{wl?.release?.();delete $("foc").dataset.m;MUSIC.stop()});
 
 /* الأهل والفريق */
 async function sync(){try{const f=await call("family"),b=ranks(),c=JSON.stringify([FAM,CHEER,DEC]);FAM=f.parents;CHEER=f.cheers;DEC=f.decisions;let last=0;try{last=+localStorage.getItem("sp-cheer-"+NAME)||0}catch(e){}
