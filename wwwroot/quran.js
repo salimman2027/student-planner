@@ -4,6 +4,7 @@ const R={afasy:["مشاري العفاسي","mishary-alafasy/r1"],minshawi:["م�
 let a=null,until=0;const url=(s,r)=>`https://cdn.mp3quran.net/audio/${R[r][1]}/${String(s).padStart(3,"0")}.mp3`;
 const stop=()=>{if(a){a.pause();a.removeAttribute("src");a.load();a=null}};
 // دايمًا بنسيب السورة تكمل لآخرها، ومش بنقطعها في النص
-function play(s,r,mins,cb){stop();const x=a=new Audio(url(s,r));until=Date.now()+mins*6e4;x.onended=()=>{if(a!==x)return;if(mins&&Date.now()<until){x.currentTime=0;x.play().catch(()=>{})}else{a=null;cb("end")}};x.onerror=()=>{if(a===x){a=null;cb("error")}};x.onplaying=()=>cb("play");
-  try{navigator.mediaSession.metadata=new MediaMetadata({title:"سورة "+S[s-1],artist:R[r][0]})}catch(e){}return x.play().catch(e=>{if(a===x&&e.name==="NotAllowedError")cb("blocked")})}
-return{S,R,url,play,stop,toggle(){if(!a)return false;if(a.paused){a.play().catch(()=>{});return true}a.pause();return false},get on(){return!!a}}})();
+function play(s,r,mins,cb){return open(url(s,r),"سورة "+S[s-1],R[r][0],mins,cb)}
+function open(src,title,artist,mins,cb){stop();const x=a=new Audio(src);until=Date.now()+mins*6e4;x.onended=()=>{if(a!==x)return;if(mins&&Date.now()<until){x.currentTime=0;x.play().catch(()=>{})}else{a=null;cb("end")}};x.onerror=()=>{if(a===x){a=null;cb("error")}};x.onplaying=()=>cb("play");
+  try{navigator.mediaSession.metadata=new MediaMetadata({title,artist})}catch(e){}return x.play().catch(e=>{if(a===x&&e.name==="NotAllowedError")cb("blocked")})}
+return{S,R,url,play,open,stop,toggle(){if(!a)return false;if(a.paused){a.play().catch(()=>{});return true}a.pause();return false},get on(){return!!a}}})();

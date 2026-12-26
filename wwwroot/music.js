@@ -1,9 +1,18 @@
 /* موسيقى وأصوات هادية للمذاكرة: بتتولّد على الجهاز، من غير ملفات ولا نت */
-const MUSIC=(()=>{const K={calm:"موسيقى هادية",rain:"مطر",sea:"بحر"},cache={};let ac=null,src=null,gain=null,now=null,vol=.5,seq=0;
+const MUSIC=(()=>{const K={calm:"موسيقى هادية",rain:"مطر",sea:"بحر"},HYMN={silent:"ليلة هادئة (Silent Night)",grace:"النعمة العجيبة (Amazing Grace)",abide:"ابقَ معي (Abide with Me)"},cache={};let ac=null,src=null,gain=null,now=null,vol=.5,seq=0;
 const ctx=()=>{ac??=new(window.AudioContext||window.webkitAudioContext)();if(ac.state==="suspended")ac.resume();return ac};
 // ضوضاء ناعمة، وبندمج آخرها في أولها عشان التكرار ما يبانش
 function noise(sec,sr,f){const n=sec*sr,x=sr*2,b=new AudioBuffer({numberOfChannels:2,length:n,sampleRate:sr});for(let c=0;c<2;c++){const t=new Float32Array(n+x),d=b.getChannelData(c);f(t,sr,c);for(let i=0;i<n;i++)d[i]=i<x?t[i]*Math.sqrt(i/x)+t[n+i]*Math.sqrt(1-i/x):t[i]}return b}
-const make={
+// ألحان ترانيم قديمة في الملكية العامة (القرن 18 و19)، عزف هادي: [النوتة، الطول] والكورد لكل مازورة
+const CH={C:[48,55,60,64],F:[41,53,57,60],G:[43,50,59,62]},A=[67,3,69,1,67,2,64,6],
+TUNE={silent:{q:.52,bar:6,c:"CCCCGGCCFFCCFFCCGGCCCGCC",m:[...A,...A,74,4,74,2,71,6,72,4,72,2,67,6,69,4,69,2,72,3,71,1,69,2,...A,69,4,69,2,72,3,71,1,69,2,...A,74,4,74,2,77,3,74,1,71,2,72,6,76,6,72,3,67,1,64,2,67,3,65,1,62,2,60,12]},
+grace:{q:1.05,bar:3,up:1,c:"CCFCCCGGCCFCCGCC",m:[67,1,72,2,76,.5,72,.5,76,2,74,1,72,2,69,1,67,2,67,1,72,2,76,.5,72,.5,76,2,74,1,79,5,76,1,79,2,76,.5,72,.5,76,2,74,1,72,2,69,1,67,2,67,1,72,2,76,.5,72,.5,76,2,74,1,72,5]},
+abide:{q:1,bar:4,c:"CCFCCFGGCCFGGCGC",m:[64,2,64,1,62,1,60,2,67,2,69,1,67,1,67,1,65,1,64,4,64,2,65,1,67,1,69,2,67,2,65,1,62,1,64,1,66,1,67,4,64,2,64,1,62,1,60,2,67,2,67,1,65,1,65,1,64,1,62,4,62,2,64,1,65,1,64,1,62,1,60,1,65,1,64,2,62,2,60,4]}};
+async function hymn(k){const T=TUNE[k],up=(T.up||0)*T.q,L=Math.round(up+T.c.length*T.bar*T.q+3),sr=32000,o=new OfflineAudioContext(2,sr*L*2,sr),lp=o.createBiquadFilter(),dl=o.createDelay(1),fb=o.createGain(),wet=o.createGain();lp.type="lowpass";lp.frequency.value=1800;dl.delayTime.value=.38;fb.gain.value=.32;wet.gain.value=.35;lp.connect(o.destination);lp.connect(dl);dl.connect(fb);fb.connect(dl);dl.connect(wet);wet.connect(o.destination);
+  const n=(m,t,d,g,at,ty,pan)=>{const v=o.createOscillator(),e=o.createGain(),p=o.createStereoPanner();v.type=ty;v.frequency.value=440*2**((m-69)/12);p.pan.value=pan;e.gain.setValueAtTime(0,t);e.gain.linearRampToValueAtTime(g,t+at);e.gain.setTargetAtTime(0,t+Math.max(at,d*.8),at>.5?.9:.5);v.connect(e).connect(p).connect(lp);v.start(t);v.stop(t+d+4)};
+  for(let r=0;r<2;r++){let t=r*L;for(let i=0;i<T.m.length;i+=2){n(T.m[i],t,T.m[i+1]*T.q,.17,.05,"sine",.1);n(T.m[i]+12,t,T.m[i+1]*T.q*.6,.03,.03,"sine",-.2);t+=T.m[i+1]*T.q}[...T.c].forEach((c,i)=>CH[c].forEach((m,j)=>n(m,r*L+up+i*T.bar*T.q,T.bar*T.q,.045,.7,j?"triangle":"sine",(j-1.5)*.3)))}
+  const b=await o.startRendering(),z=new AudioBuffer({numberOfChannels:2,length:sr*L,sampleRate:sr});for(let c=0;c<2;c++)z.copyToChannel(b.getChannelData(c).subarray(sr*L,sr*L*2).map(v=>v*1.3),c);return z}
+const make={silent:()=>hymn("silent"),grace:()=>hymn("grace"),abide:()=>hymn("abide"),
 rain:sr=>noise(20,sr,(t,r)=>{let a=0,b=0,c=0,l=0;for(let i=0;i<t.length;i++){const w=Math.random()*2-1;a=.99*a+w*.08;b=.95*b+w*.14;c=.6*c+w*.25;const p=a+b+c;l+=(p-l)*.35;t[i]=l*.22}
   for(let k=0;k<t.length/r*14;k++){const s=Math.floor(Math.random()*(t.length-900)),f=1200+Math.random()*2200,g=.02+Math.random()*.035;for(let i=0;i<900;i++)t[s+i]+=Math.sin(i/r*f*6.283)*g*Math.exp(-i/140)}}),
 sea:sr=>noise(36,sr,(t,r,ch)=>{let a=0,l=0;for(let i=0;i<t.length;i++){const w=Math.random()*2-1,s=i/r,m=.5-.5*Math.cos(6.283*s/12+ch*.35),e=.12+.88*m*m;a=.985*a+w*.06;l+=((a+w*.12*m)-l)*.18;t[i]=l*e*.75}}),
@@ -14,5 +23,5 @@ calm:async()=>{const sr=32000,L=64,o=new OfflineAudioContext(2,sr*L*2,sr),lp=o.c
   for(let r=0;r<2;r++){C.forEach((c,i)=>c.forEach((m,j)=>note(m,r*L+i*8,8,.055,2.4,j?"triangle":"sine",(j-1.5)*.35)));M.forEach((m,i)=>{if(i%4!==3)note(m,r*L+i*2+(i%3)*.12,2,.06,.03,"sine",i%2?.4:-.4)})}
   const b=await o.startRendering(),n=sr*L,z=new AudioBuffer({numberOfChannels:2,length:n,sampleRate:sr});for(let c=0;c<2;c++)z.copyToChannel(b.getChannelData(c).subarray(n,n*2).map(v=>v*2.4),c);return z}};
 const stop=(f=.8)=>{seq++;now=null;if(!src)return;const s=src,g=gain;src=null;try{g.gain.cancelScheduledValues(ac.currentTime);g.gain.setTargetAtTime(0,ac.currentTime,f/4);s.stop(ac.currentTime+f)}catch(e){}};
-async function play(k){const c=ctx();if(now===k)return;stop();if(!K[k])return;now=k;const q=seq,b=cache[k]??=await make[k](32000);if(q!==seq)return;src=c.createBufferSource();src.buffer=b;src.loop=true;gain=c.createGain();gain.gain.value=0;gain.gain.setTargetAtTime(vol*vol*1.6,c.currentTime,.7);src.connect(gain).connect(c.destination);src.start()}
-return{K,ctx,play,stop,make,get now(){return now},set vol(v){vol=v;if(gain&&src)gain.gain.setTargetAtTime(v*v*1.6,ac.currentTime,.1)},get vol(){return vol}}})();
+async function play(k){const c=ctx();if(now===k)return;stop();if(!make[k])return;now=k;const q=seq,b=cache[k]??=await make[k](32000);if(q!==seq)return;src=c.createBufferSource();src.buffer=b;src.loop=true;gain=c.createGain();gain.gain.value=0;gain.gain.setTargetAtTime(vol*vol*1.6,c.currentTime,.7);src.connect(gain).connect(c.destination);src.start()}
+return{K,HYMN,TUNE,ctx,play,stop,make,get now(){return now},set vol(v){vol=v;if(gain&&src)gain.gain.setTargetAtTime(v*v*1.6,ac.currentTime,.1)},get vol(){return vol}}})();
