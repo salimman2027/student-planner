@@ -16,8 +16,8 @@ import java.util.*;
 
 public class MainActivity extends Activity {
     static WeakReference<MainActivity> self = new WeakReference<>(null);
-    static final int P_OUT = 1, P_WATCH = 2, P_GEO = 3, A_FILE = 10, A_SPEAK = 11;
-    WebView web; ValueCallback<Uri[]> chooser; Uri camUri; GeolocationPermissions.Callback geo; String geoOrigin;
+    static final int P_OUT = 1, P_WATCH = 2, P_GEO = 3, P_MIC = 4, A_FILE = 10, A_SPEAK = 11;
+    WebView web; ValueCallback<Uri[]> chooser; Uri camUri; GeolocationPermissions.Callback geo; PermissionRequest mic; String geoOrigin;
 
     static void changed() {
         MainActivity a = self.get();
@@ -57,6 +57,11 @@ public class MainActivity extends Activity {
                 geo = cb; geoOrigin = o;
                 requestPermissions(new String[]{Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION}, P_GEO);
             }
+            @Override public void onPermissionRequest(PermissionRequest r) { runOnUiThread(() -> {
+                if (!ours(r.getOrigin()) || !Arrays.equals(r.getResources(), new String[]{PermissionRequest.RESOURCE_AUDIO_CAPTURE})) { r.deny(); return; }
+                if (has(Manifest.permission.RECORD_AUDIO)) { r.grant(r.getResources()); return; }
+                mic = r; requestPermissions(new String[]{Manifest.permission.RECORD_AUDIO}, P_MIC);
+            }); }
             @Override public boolean onShowFileChooser(WebView v, ValueCallback<Uri[]> cb, FileChooserParams p) {
                 if (chooser != null) chooser.onReceiveValue(null);
                 chooser = cb; camUri = null;
@@ -92,7 +97,10 @@ public class MainActivity extends Activity {
         }); }
         @JavascriptInterface public void stopOut() { runOnUiThread(() -> { try { start(new Intent(MainActivity.this, OutService.class).setAction(OutService.HOME)); } catch (Exception ignored) {} }); }
         @JavascriptInterface public boolean watching() { return Net.prefs(MainActivity.this).getBoolean("watch", false); }
-        @JavascriptInterface public void watch(boolean on) { runOnUiThread(() -> {
+        @JavascriptInterface public void watchKid(boolean on) { setWatch(on, true); }
+        @JavascriptInterface public void watch(boolean on) { setWatch(on, false); }
+        void setWatch(boolean on, boolean kid) { runOnUiThread(() -> {
+            Net.prefs(MainActivity.this).edit().putBoolean("kid", kid).apply();
             if (!on) { Net.prefs(MainActivity.this).edit().putBoolean("watch", false).remove("alert").apply(); stopService(new Intent(MainActivity.this, WatchService.class)); changed(); return; }
             if (Build.VERSION.SDK_INT >= 33 && !has(Manifest.permission.POST_NOTIFICATIONS)) requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS}, P_WATCH);
             else startWatch();
@@ -140,7 +148,7 @@ public class MainActivity extends Activity {
         new Handler(Looper.getMainLooper()).postDelayed(MainActivity::changed, 700);
     }
     void startWatch() {
-        if (Build.VERSION.SDK_INT >= 33 && !has(Manifest.permission.POST_NOTIFICATIONS)) { toast("اسمح بالإشعارات من إعدادات الموبايل عشان يوصلك SOS"); Net.prefs(this).edit().putBoolean("watch", false).apply(); changed(); return; }
+        if (Build.VERSION.SDK_INT >= 33 && !has(Manifest.permission.POST_NOTIFICATIONS)) { toast("اسمح بالإشعارات من إعدادات الموبايل عشان توصلك"); Net.prefs(this).edit().putBoolean("watch", false).apply(); changed(); return; }
         try { start(new Intent(this, WatchService.class)); Net.prefs(this).edit().putBoolean("watch", true).apply(); battery(); } catch (Exception e) { toast("الإشعارات ما اشتغلتش"); }
         changed();
     }
@@ -155,6 +163,7 @@ public class MainActivity extends Activity {
     @Override public void onRequestPermissionsResult(int q, String[] p, int[] r) {
         if (q == P_OUT) startOutNow();
         if (q == P_WATCH) startWatch();
+        if (q == P_MIC && mic != null) { if (has(Manifest.permission.RECORD_AUDIO)) mic.grant(mic.getResources()); else mic.deny(); mic = null; }
         if (q == P_GEO && geo != null) { geo.invoke(geoOrigin, has(Manifest.permission.ACCESS_FINE_LOCATION) || has(Manifest.permission.ACCESS_COARSE_LOCATION), false); geo = null; }
     }
     @Override protected void onActivityResult(int q, int res, Intent d) {

@@ -20,6 +20,10 @@ public class WatchService extends Service {
         nm.createNotificationChannel(new NotificationChannel("watch", "المتابعة شغالة", NotificationManager.IMPORTANCE_MIN));
         nm.createNotificationChannel(new NotificationChannel("info", "الاطمئنان", NotificationManager.IMPORTANCE_DEFAULT));
         nm.createNotificationChannel(new NotificationChannel("ride", "طلب مشوار", NotificationManager.IMPORTANCE_HIGH));
+        nm.createNotificationChannel(new NotificationChannel("chat", "رسايل الصحاب", NotificationManager.IMPORTANCE_DEFAULT));
+        NotificationChannel r = new NotificationChannel("ring", "رن الصحاب", NotificationManager.IMPORTANCE_HIGH);
+        r.setSound(RingtoneManager.getDefaultUri(RingtoneManager.TYPE_RINGTONE), new AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_NOTIFICATION_RINGTONE).build()); r.enableVibration(true);
+        nm.createNotificationChannel(r);
         NotificationChannel s = new NotificationChannel("sos", "نجدة SOS", NotificationManager.IMPORTANCE_HIGH);
         s.setSound(RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM), new AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_ALARM).build());
         s.enableVibration(true); s.setVibrationPattern(new long[]{0, 800, 300, 800, 300, 800});
@@ -29,13 +33,15 @@ public class WatchService extends Service {
         PendingIntent pi = PendingIntent.getActivity(this, 0, new Intent(this, MainActivity.class), PendingIntent.FLAG_IMMUTABLE);
         return (Build.VERSION.SDK_INT >= 26 ? new Notification.Builder(this, ch) : new Notification.Builder(this)).setContentIntent(pi).setSmallIcon(android.R.drawable.ic_dialog_info);
     }
-    Notification keep(String t) { return nb("watch").setContentTitle("بنطمن على ولادك").setContentText(t).setOngoing(true).build(); }
+    boolean kid() { return Net.prefs(this).getBoolean("kid", false); }
+    String on() { return kid() ? "هيوصلك رن ورسايل صحابك" : "هيوصلك إشعار لو حد داس SOS"; }
+    Notification keep(String t) { return nb("watch").setContentTitle(kid() ? "لاسلكي الصحاب شغال" : "بنطمن على ولادك").setContentText(t).setOngoing(true).build(); }
 
     @Override public int onStartCommand(Intent i, int f, int id) {
         channels(this);
         try {
-            if (Build.VERSION.SDK_INT >= 34) startForeground(2, keep("هيوصلك إشعار لو حد داس SOS"), ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE);
-            else startForeground(2, keep("هيوصلك إشعار لو حد داس SOS"));
+            if (Build.VERSION.SDK_INT >= 34) startForeground(2, keep(on()), ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE);
+            else startForeground(2, keep(on()));
         } catch (Exception e) { stopSelf(); return START_NOT_STICKY; }
         if (ht == null) {
             running = true; ht = new HandlerThread("watch"); ht.start(); h = new Handler(ht.getLooper());
@@ -50,9 +56,9 @@ public class WatchService extends Service {
         SharedPreferences p = Net.prefs(this); NotificationManager nm = getSystemService(NotificationManager.class);
         try {
             long after = p.getLong("alert", -1);
-            Net.Res r = Net.call("alerts" + (after >= 0 ? "?after=" + after : ""), null);
+            Net.Res r = Net.call("alerts?v=2" + (after >= 0 ? "&after=" + after : ""), null);
             if (r.code == 401 || r.code == 403) {
-                nm.notify(3, nb("info").setContentTitle("المتابعة وقفت").setContentText("افتح التطبيق وسجّل دخولك تاني عشان يوصلك SOS").setAutoCancel(true).build());
+                nm.notify(3, nb("info").setContentTitle("المتابعة وقفت").setContentText("افتح التطبيق وسجّل دخولك تاني عشان الإشعارات توصلك").setAutoCancel(true).build());
                 p.edit().putBoolean("watch", false).apply(); running = false; stopSelf(); MainActivity.changed(); return;
             }
             if (r.code != 200) throw new java.io.IOException("HTTP " + r.code);
@@ -60,21 +66,22 @@ public class WatchService extends Service {
             long last = a.length() < 20 ? o.getLong("last") : a.getJSONObject(a.length() - 1).getLong("id");
             for (int i = 0; i < a.length(); i++) {
                 JSONObject x = a.getJSONObject(i); String n = x.getString("name"), k = x.getString("kind"); boolean sos = k.equals("sos");
-                Notification.Builder b = nb(sos ? "sos" : k.equals("ride") ? "ride" : "info").setAutoCancel(true)
+                boolean ring = k.equals("ring"), chat = ring || k.equals("text") || k.equals("voice");
+                Notification.Builder b = nb(ring ? "ring" : chat ? "chat" : sos ? "sos" : k.equals("ride") || k.equals("report") ? "ride" : "info").setAutoCancel(true)
                         .setContentTitle(sos ? "SOS! " + n + " محتاج مساعدة" : n)
-                        .setContentText(sos ? "افتح التطبيق وشوف مكانه وكلّمه حالًا" : k.equals("ok") ? "بيطمّنك إنه بخير" : k.equals("out") ? "نزل من البيت" : k.equals("ride") ? "عايز حد ياخده. افتح وشوف مكانه" : "وصل البيت بالسلامة");
+                        .setContentText(ring ? "بيرن عليك! افتح ورد عليه" : chat ? (k.equals("voice") ? "بعتلك رسالة صوت" : "بعتلك رسالة") : k.equals("report") ? "بلّغ عن رسالة ضايقته، افتح وشوفها" : sos ? "افتح التطبيق وشوف مكانه وكلّمه حالًا" : k.equals("ok") ? "بيطمّنك إنه بخير" : k.equals("out") ? "نزل من البيت" : k.equals("ride") ? "عايز حد ياخده. افتح وشوف مكانه" : "وصل البيت بالسلامة");
                 if (sos) {
                     b.setCategory(Notification.CATEGORY_ALARM);
                     if (Build.VERSION.SDK_INT < 26) b.setPriority(Notification.PRIORITY_MAX).setSound(RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM)).setVibrate(new long[]{0, 800, 300, 800});
                 }
                 Notification nt = b.build(); if (sos) nt.flags |= Notification.FLAG_INSISTENT;
-                nm.notify(100 + (int) (x.getLong("id") % 100000), nt);
+                nm.notify(chat && !ring ? 60 : 100 + (int) (x.getLong("id") % 100000), nt);
             }
             p.edit().putLong("alert", last).apply();
-            if (bad >= 3) nm.notify(2, keep("هيوصلك إشعار لو حد داس SOS"));
+            if (bad >= 3) nm.notify(2, keep(on()));
             bad = 0;
         } catch (Exception e) { if (++bad == 3) nm.notify(2, keep("النت فاصل، الإشعارات مش هتوصل دلوقتي")); }
-        h.postDelayed(this::poll, 60_000);
+        h.postDelayed(this::poll, kid() ? 25_000 : 60_000);
     }
 
     @Override public void onDestroy() {

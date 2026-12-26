@@ -6,11 +6,12 @@ using System.Text.RegularExpressions;
 using Microsoft.Data.Sqlite;
 
 var builder = WebApplication.CreateBuilder(args);
-builder.WebHost.ConfigureKestrel(o => o.Limits.MaxRequestBodySize = 160 * 1024);
+builder.WebHost.ConfigureKestrel(o => o.Limits.MaxRequestBodySize = 420 * 1024);
 var app = builder.Build();
 
 const string Cookie = "sp_session";
-string[] cols = ["slots", "done", "exams", "rewards", "claims", "profile", "money", "friends", "upcoming", "vault", "places", "teachers"];
+string[] cols = ["slots", "done", "exams", "rewards", "claims", "profile", "money", "friends", "upcoming", "vault", "places", "teachers", "sleep"];
+string[] audio = ["audio/webm", "audio/ogg", "audio/mp4"];
 string[] kinds = ["track", "out", "home", "ok", "sos", "ride"];
 var dir = builder.Configuration["DataDir"] ?? Path.Combine(app.Environment.ContentRootPath, "App_Data");
 Directory.CreateDirectory(dir);
@@ -46,6 +47,14 @@ using (var c = Open())
     if ((long)Cmd(c, "SELECT COUNT(*) FROM pragma_table_info('Locs') WHERE name='Note'").ExecuteScalar()! == 0) Cmd(c, "ALTER TABLE Locs ADD COLUMN Note TEXT").ExecuteNonQuery();
     if ((long)Cmd(c, "SELECT COUNT(*) FROM pragma_table_info('Users') WHERE name='Email'").ExecuteScalar()! == 0) Cmd(c, "ALTER TABLE Users ADD COLUMN Email TEXT; ALTER TABLE Users ADD COLUMN MailOn INTEGER NOT NULL DEFAULT 0").ExecuteNonQuery();
     Cmd(c, "CREATE TABLE IF NOT EXISTS MailLog(UserId TEXT NOT NULL, Day TEXT NOT NULL, PRIMARY KEY(UserId, Day))").ExecuteNonQuery();
+    if ((long)Cmd(c, "SELECT COUNT(*) FROM pragma_table_info('Users') WHERE name='TalkOff'").ExecuteScalar()! == 0) Cmd(c, "ALTER TABLE Users ADD COLUMN TalkOff INTEGER NOT NULL DEFAULT 0").ExecuteNonQuery();
+    Cmd(c, @"CREATE TABLE IF NOT EXISTS Invites(Code TEXT PRIMARY KEY, UserId TEXT NOT NULL UNIQUE REFERENCES Users(Id) ON DELETE CASCADE, Exp TEXT NOT NULL);
+        CREATE TABLE IF NOT EXISTS Buddies(A TEXT NOT NULL REFERENCES Users(Id) ON DELETE CASCADE, B TEXT NOT NULL REFERENCES Users(Id) ON DELETE CASCADE, PRIMARY KEY(A, B));
+        CREATE TABLE IF NOT EXISTS Chats(Id TEXT PRIMARY KEY, Name TEXT NOT NULL, Pair INTEGER NOT NULL);
+        CREATE TABLE IF NOT EXISTS ChatMembers(ChatId TEXT NOT NULL REFERENCES Chats(Id) ON DELETE CASCADE, UserId TEXT NOT NULL REFERENCES Users(Id) ON DELETE CASCADE, Seen INTEGER NOT NULL DEFAULT 0, PRIMARY KEY(ChatId, UserId));
+        CREATE TABLE IF NOT EXISTS Msgs(Id INTEGER PRIMARY KEY AUTOINCREMENT, ChatId TEXT NOT NULL REFERENCES Chats(Id) ON DELETE CASCADE, UserId TEXT NOT NULL REFERENCES Users(Id) ON DELETE CASCADE,
+            At TEXT NOT NULL, Kind TEXT NOT NULL, Body TEXT NOT NULL, Voice BLOB);
+        CREATE INDEX IF NOT EXISTS MsgsChat ON Msgs(ChatId, Id);").ExecuteNonQuery();
     // مفتاح توقيع الجلسات: عشوائي ويتعمل مرة واحدة
     Cmd(c, "INSERT OR IGNORE INTO Meta VALUES('key',$v)", ("$v", Convert.ToBase64String(RandomNumberGenerator.GetBytes(32)))).ExecuteNonQuery();
     key = Convert.FromBase64String((string)Cmd(c, "SELECT V FROM Meta WHERE K='key'").ExecuteScalar()!);
@@ -107,10 +116,15 @@ app.Use(async (x, next) =>
             var me = Me(x);
             if (me is null) { await Err(401, "سجّل دخولك الأول.").ExecuteAsync(x); return; }
             var need = x.Request.Path.StartsWithSegments("/api/students") || x.Request.Path.StartsWithSegments("/api/parents") ? "admin"
-                : x.Request.Path.StartsWithSegments("/api/children") || x.Request.Path.StartsWithSegments("/api/alerts") ? "parent"
-                : x.Request.Path.StartsWithSegments("/api/data") || x.Request.Path.StartsWithSegments("/api/loc") || x.Request.Path.StartsWithSegments("/api/family") || x.Request.Path.StartsWithSegments("/api/team") ? "student" : null;
+                : x.Request.Path.StartsWithSegments("/api/children") ? "parent"
+                : x.Request.Path.StartsWithSegments("/api/data") || x.Request.Path.StartsWithSegments("/api/loc") || x.Request.Path.StartsWithSegments("/api/family") || x.Request.Path.StartsWithSegments("/api/team") || x.Request.Path.StartsWithSegments("/api/talk") ? "student" : null;
             if (need is not null && me.Role != need) { await Err(403, "الصفحة دي مش لحسابك.").ExecuteAsync(x); return; }
             x.Items["me"] = me;
+            if (x.Request.Path.StartsWithSegments("/api/talk"))
+            {
+                using var tc = Open();
+                if ((long)Cmd(tc, "SELECT TalkOff FROM Users WHERE Id=$i", ("$i", me.Id)).ExecuteScalar()! == 1) { await Err(403, "بابا وماما قافلين الكلام دلوقتي. اتكلم معاهم.").ExecuteAsync(x); return; }
+            }
         }
     }
     await next();
@@ -342,7 +356,10 @@ app.MapGet("/api/children", (HttpContext x) =>
         var claims = new List<object>();
         using (var r = Cmd(c, "SELECT Id,Data FROM Docs WHERE UserId=$s AND Col='claims' AND Id NOT IN (SELECT Ref FROM Decisions WHERE StudentId=$s) LIMIT 30", ("$s", k.id)).ExecuteReader())
             while (r.Read()) claims.Add(new { id = r.GetString(0), data = JsonSerializer.Deserialize<JsonElement>(r.GetString(1)) });
-        l.Add(new { k.id, k.name, avatar = av, locs, friends, places, claims });
+        var groups = new List<object>(); var off = (long)Cmd(c, "SELECT TalkOff FROM Users WHERE Id=$s", ("$s", k.id)).ExecuteScalar()! == 1;
+        using (var r = Cmd(c, "SELECT h.Name,h.Pair,(SELECT GROUP_CONCAT(u.Name,'، ') FROM ChatMembers m JOIN Users u ON u.Id=m.UserId WHERE m.ChatId=h.Id AND m.UserId<>$s) FROM Chats h JOIN ChatMembers x ON x.ChatId=h.Id AND x.UserId=$s", ("$s", k.id)).ExecuteReader())
+            while (r.Read()) groups.Add(new { name = r.GetInt64(1) == 1 ? "كلام خاص" : r.GetString(0), members = r.IsDBNull(2) ? "" : r.GetString(2) });
+        l.Add(new { k.id, k.name, avatar = av, locs, friends, places, claims, groups, talkOff = off });
     }
     return Results.Json(l);
 });
@@ -385,15 +402,123 @@ app.MapGet("/api/children/{id}/report", (HttpContext x, string id) =>
     return Results.Json(d);
 });
 // التطبيق بيسأل هنا عن أي جديد عشان يطلّع إشعار لولي الأمر
-app.MapGet("/api/alerts", (HttpContext x, long? after) =>
+app.MapGet("/api/alerts", (HttpContext x, long? after, int? v) =>
 {
     using var c = Open(); var l = new List<object>();
+    if (Cur(x).Role == "student")
+    {
+        var top = (long)Cmd(c, "SELECT COALESCE(MAX(Id),0) FROM Msgs").ExecuteScalar()!;
+        using var q = Cmd(c, "SELECT g.Id,u.Name,g.Kind,g.At FROM Msgs g JOIN ChatMembers m ON m.ChatId=g.ChatId AND m.UserId=$u JOIN Users u ON u.Id=g.UserId JOIN Users me ON me.Id=$u AND me.TalkOff=0 WHERE $a IS NOT NULL AND g.Id>$a AND g.Id>m.Seen AND g.UserId<>$u ORDER BY g.Id LIMIT 20", ("$u", Cur(x).Id), ("$a", after)).ExecuteReader();
+        while (q.Read()) l.Add(new { id = q.GetInt64(0), name = q.GetString(1), kind = q.GetString(2), at = q.GetString(3) });
+        return Results.Json(new { last = top, items = l });
+    }
     var last = (long)Cmd(c, "SELECT COALESCE(MAX(Id),0) FROM Locs").ExecuteScalar()!;
-    using var r = Cmd(c, "SELECT o.Id,u.Name,o.Kind,o.At FROM Locs o JOIN Links k ON k.StudentId=o.UserId AND k.ParentId=$p JOIN Users u ON u.Id=o.UserId WHERE o.Kind<>'track' AND (($a IS NOT NULL AND o.Id>$a) OR ($a IS NULL AND o.Kind='sos' AND o.SeenBy IS NULL AND o.At>$t)) ORDER BY o.Id LIMIT 20",
-        ("$p", Cur(x).Id), ("$a", after), ("$t", DateTime.UtcNow.AddHours(-2).ToString("yyyy-MM-ddTHH:mm:ssZ"))).ExecuteReader();
+    using var r = Cmd(c, "SELECT o.Id,u.Name,o.Kind,o.At FROM Locs o JOIN Links k ON k.StudentId=o.UserId AND k.ParentId=$p JOIN Users u ON u.Id=o.UserId WHERE o.Kind<>'track' AND (o.Kind<>'report' OR $v>=2) AND (($a IS NOT NULL AND o.Id>$a) OR ($a IS NULL AND o.Kind='sos' AND o.SeenBy IS NULL AND o.At>$t)) ORDER BY o.Id LIMIT 20",
+        ("$p", Cur(x).Id), ("$v", v ?? 1), ("$a", after), ("$t", DateTime.UtcNow.AddHours(-2).ToString("yyyy-MM-ddTHH:mm:ssZ"))).ExecuteReader();
     while (r.Read()) l.Add(new { id = r.GetInt64(0), name = r.GetString(1), kind = r.GetString(2), at = r.GetString(3) });
     return Results.Json(new { last, items = l });
 });
+app.MapPost("/api/children/{id}/talk", (HttpContext x, string id, JsonElement b) =>
+{
+    using var c = Open(); if (!Mine(c, x, id)) return Err(404, "الحساب ده مش موجود.");
+    Cmd(c, "UPDATE Users SET TalkOff=$o WHERE Id=$s", ("$o", b.TryGetProperty("off", out var o) && o.ValueKind == JsonValueKind.True ? 1 : 0), ("$s", id)).ExecuteNonQuery(); return Results.Json(new { ok = true });
+});
+
+// كلام الصحاب: الإضافة بكود مؤقت من موبايل صاحبه بس، والرسايل بتتمسح بعد 7 أيام
+const string Letters = "ABCDEFGHJKMNPQRSTUVWXYZ23456789";
+app.MapPost("/api/talk/code", (HttpContext x) =>
+{
+    using var c = Open(); var code = RandomNumberGenerator.GetString(Letters, 8);
+    Cmd(c, "INSERT INTO Invites VALUES($c,$u,$e) ON CONFLICT(UserId) DO UPDATE SET Code=$c,Exp=$e", ("$c", code), ("$u", Cur(x).Id), ("$e", DateTime.UtcNow.AddMinutes(10).ToString("yyyy-MM-ddTHH:mm:ssZ"))).ExecuteNonQuery();
+    return Results.Json(new { code });
+});
+app.MapPost("/api/talk/add", (HttpContext x, JsonElement b) =>
+{
+    var me = Cur(x).Id; var k = "add|" + me; if (Blocked(k, 10)) return Err(429, "جربت كتير. استنى 10 دقايق.");
+    using var c = Open(); string? id = null, name = null, av = null;
+    using (var r = Cmd(c, "SELECT u.Id,u.Name,(SELECT Data FROM Docs WHERE UserId=u.Id AND Col='profile' AND Id='me') FROM Invites i JOIN Users u ON u.Id=i.UserId AND u.Active=1 AND u.Role='student' AND u.TalkOff=0 WHERE i.Code=$c AND i.Exp>$n", ("$c", Str(b, "code").Trim().ToUpperInvariant()), ("$n", Now())).ExecuteReader())
+        if (r.Read()) { id = r.GetString(0); name = r.GetString(1); av = r.IsDBNull(2) ? null : r.GetString(2); }
+    if (id is null) { Fail(k); return Err(404, "الكود غلط أو خلص وقته. خلّي صاحبك يفتح كود جديد."); }
+    if (id == me) return Err(400, "ده كودك انت يا معلم!");
+    if (b.TryGetProperty("ok", out var o) && o.ValueKind == JsonValueKind.True) Cmd(c, "INSERT OR IGNORE INTO Buddies VALUES($a,$b); INSERT OR IGNORE INTO Buddies VALUES($b,$a)", ("$a", me), ("$b", id)).ExecuteNonQuery();
+    return Results.Json(new { name, avatar = av is null ? (JsonElement?)null : JsonSerializer.Deserialize<JsonElement>(av) });
+});
+app.MapGet("/api/talk", (HttpContext x) =>
+{
+    var me = Cur(x).Id; using var c = Open(); var buddies = new List<object>(); var chats = new List<object>();
+    using (var r = Cmd(c, "SELECT u.Id,u.Name,(SELECT Data FROM Docs WHERE UserId=u.Id AND Col='profile' AND Id='me') FROM Buddies b JOIN Users u ON u.Id=b.B AND u.Active=1 WHERE b.A=$m ORDER BY u.Name", ("$m", me)).ExecuteReader())
+        while (r.Read()) buddies.Add(new { id = r.GetString(0), name = r.GetString(1), avatar = r.IsDBNull(2) ? (JsonElement?)null : JsonSerializer.Deserialize<JsonElement>(r.GetString(2)) });
+    using (var r = Cmd(c, @"SELECT h.Id,h.Name,h.Pair,(SELECT GROUP_CONCAT(u.Name,'، ') FROM ChatMembers m JOIN Users u ON u.Id=m.UserId WHERE m.ChatId=h.Id AND m.UserId<>$m),
+        (SELECT COUNT(*) FROM Msgs g WHERE g.ChatId=h.Id AND g.Id>x.Seen AND g.UserId<>$m),
+        (SELECT MAX(g.Id) FROM Msgs g WHERE g.ChatId=h.Id AND g.Id>x.Seen AND g.UserId<>$m AND g.Kind='ring' AND g.At>$t), COALESCE((SELECT MAX(Id) FROM Msgs WHERE ChatId=h.Id),0) L
+        FROM Chats h JOIN ChatMembers x ON x.ChatId=h.Id AND x.UserId=$m ORDER BY L DESC", ("$m", me), ("$t", DateTime.UtcNow.AddMinutes(-2).ToString("yyyy-MM-ddTHH:mm:ssZ"))).ExecuteReader())
+        while (r.Read()) { var pair = r.GetInt64(2) == 1; var who = r.IsDBNull(3) ? "" : r.GetString(3); chats.Add(new { id = r.GetString(0), name = pair ? who == "" ? "صاحبك خرج" : who : r.GetString(1), pair, members = who, unread = r.GetInt64(4), ring = r.IsDBNull(5) ? (long?)null : r.GetInt64(5) }); }
+    return Results.Json(new { buddies, chats });
+});
+bool Buddy(SqliteConnection c, string a, string b) => (long)Cmd(c, "SELECT COUNT(*) FROM Buddies WHERE A=$a AND B=$b", ("$a", a), ("$b", b)).ExecuteScalar()! > 0;
+bool InChat(SqliteConnection c, string chat, string u) => (long)Cmd(c, "SELECT COUNT(*) FROM ChatMembers WHERE ChatId=$c AND UserId=$u", ("$c", chat), ("$u", u)).ExecuteScalar()! > 0;
+app.MapPost("/api/talk/chat", (HttpContext x, JsonElement b) =>
+{
+    var me = Cur(x).Id; var name = Str(b, "name").Trim(); using var c = Open();
+    var ids = b.TryGetProperty("ids", out var a) && a.ValueKind == JsonValueKind.Array ? a.EnumerateArray().Where(e => e.ValueKind == JsonValueKind.String).Select(e => e.GetString()!).Distinct().Where(i => i != me).ToList() : [];
+    if (ids.Count is 0 or > 11) return Err(400, "اختار من صاحب واحد لحد 11."); if (ids.Any(i => !Buddy(c, me, i))) return Err(400, "تقدر تضيف صحابك اللي مسحت كودهم بس.");
+    var pair = name == ""; if (name.Length > 30) return Err(400, "اسم الجروب طويل."); if (pair && ids.Count > 1) return Err(400, "اكتب اسم الجروب.");
+    if (pair && Cmd(c, "SELECT h.Id FROM Chats h JOIN ChatMembers a ON a.ChatId=h.Id AND a.UserId=$a JOIN ChatMembers b ON b.ChatId=h.Id AND b.UserId=$b WHERE h.Pair=1", ("$a", me), ("$b", ids[0])).ExecuteScalar() is string old) return Results.Json(new { id = old });
+    if ((long)Cmd(c, "SELECT COUNT(*) FROM ChatMembers WHERE UserId=$u", ("$u", me)).ExecuteScalar()! >= 60) return Err(400, "عندك جروبات كتير، اخرج من واحد الأول.");
+    var id = NewId(); using var tx = c.BeginTransaction();
+    void Run(string s, params (string, object?)[] p) { using var q = Cmd(c, s, p); q.Transaction = tx; q.ExecuteNonQuery(); }
+    Run("INSERT INTO Chats VALUES($i,$n,$p)", ("$i", id), ("$n", name), ("$p", pair ? 1 : 0)); foreach (var u in ids.Append(me)) Run("INSERT INTO ChatMembers(ChatId,UserId) VALUES($i,$u)", ("$i", id), ("$u", u)); tx.Commit();
+    return Results.Json(new { id });
+});
+app.MapDelete("/api/talk/chat/{id}", (HttpContext x, string id) => { using var c = Open(); Cmd(c, "DELETE FROM ChatMembers WHERE ChatId=$c AND UserId=$u; DELETE FROM Chats WHERE Id NOT IN (SELECT ChatId FROM ChatMembers)", ("$c", id), ("$u", Cur(x).Id)).ExecuteNonQuery(); return Results.Json(new { ok = true }); });
+app.MapDelete("/api/talk/buddy/{id}", (HttpContext x, string id) =>
+{
+    using var c = Open(); Cmd(c, "DELETE FROM Buddies WHERE (A=$a AND B=$b) OR (A=$b AND B=$a); DELETE FROM Chats WHERE Pair=1 AND Id IN (SELECT m.ChatId FROM ChatMembers m JOIN ChatMembers n ON n.ChatId=m.ChatId AND n.UserId=$b WHERE m.UserId=$a)", ("$a", Cur(x).Id), ("$b", id)).ExecuteNonQuery(); return Results.Json(new { ok = true });
+});
+app.MapGet("/api/talk/chat/{id}", (HttpContext x, string id, long? after) =>
+{
+    using var c = Open(); var me = Cur(x).Id; if (!InChat(c, id, me)) return Err(404, "الجروب ده مش موجود."); var l = new List<object>(); long last = after ?? 0;
+    using (var r = Cmd(c, "SELECT * FROM (SELECT g.Id,g.At,g.Kind,CASE WHEN g.Kind='voice' THEN '' ELSE g.Body END,u.Name,g.UserId=$m,(SELECT Data FROM Docs WHERE UserId=u.Id AND Col='profile' AND Id='me') FROM Msgs g JOIN Users u ON u.Id=g.UserId WHERE g.ChatId=$c AND g.Id>$a ORDER BY g.Id DESC LIMIT 80) ORDER BY 1", ("$m", me), ("$c", id), ("$a", last)).ExecuteReader())
+        while (r.Read()) { last = r.GetInt64(0); l.Add(new { id = last, at = r.GetString(1), kind = r.GetString(2), text = r.GetString(3), name = r.GetString(4).Split(' ')[0], me = r.GetInt64(5) == 1, avatar = r.IsDBNull(6) ? (JsonElement?)null : JsonSerializer.Deserialize<JsonElement>(r.GetString(6)) }); }
+    if (l.Count > 0) Cmd(c, "UPDATE ChatMembers SET Seen=MAX(Seen,$l) WHERE ChatId=$c AND UserId=$u", ("$l", last), ("$c", id), ("$u", me)).ExecuteNonQuery();
+    return Results.Json(l);
+});
+IResult Post(HttpContext x, string id, string kind, string body, byte[]? voice)
+{
+    using var c = Open(); var me = Cur(x).Id; if (!InChat(c, id, me)) return Err(404, "الجروب ده مش موجود."); string Ago(double s) => DateTime.UtcNow.AddSeconds(-s).ToString("yyyy-MM-ddTHH:mm:ssZ");
+    if ((long)Cmd(c, "SELECT COUNT(*) FROM Msgs WHERE UserId=$u AND At>$t", ("$u", me), ("$t", Ago(60))).ExecuteScalar()! >= 30) return Err(429, "براحة شوية! استنى دقيقة.");
+    if (kind == "ring")
+    {
+        var h = TimeZoneInfo.ConvertTimeFromUtc(DateTime.UtcNow, cairo).Hour; if (h is >= 22 or < 7) return Err(400, "الوقت متأخر وصحابك نايمين. ابعت رسالة أحسن.");
+        if ((long)Cmd(c, "SELECT COUNT(*) FROM Msgs WHERE UserId=$u AND ChatId=$c AND Kind='ring' AND At>$t", ("$u", me), ("$c", id), ("$t", Ago(60))).ExecuteScalar()! > 0) return Err(429, "لسه رانن حالًا، استنى دقيقة.");
+    }
+    var n = (long)Cmd(c, "INSERT INTO Msgs(ChatId,UserId,At,Kind,Body,Voice) VALUES($c,$u,$t,$k,$b,$v) RETURNING Id", ("$c", id), ("$u", me), ("$t", Now()), ("$k", kind), ("$b", body), ("$v", voice)).ExecuteScalar()!;
+    Cmd(c, "DELETE FROM Msgs WHERE At<$t", ("$t", Ago(7 * 86400))).ExecuteNonQuery(); return Results.Json(new { id = n });
+}
+app.MapPost("/api/talk/chat/{id}", (HttpContext x, string id, JsonElement b) =>
+{
+    if (Str(b, "kind") == "ring") return Post(x, id, "ring", "", null);
+    var t = Str(b, "text").Trim(); return t.Length is 0 or > 1000 ? Err(400, "اكتب رسالة لحد 1000 حرف.") : Post(x, id, "text", t, null);
+});
+app.MapPost("/api/talk/chat/{id}/voice", async (HttpContext x, string id) =>
+{
+    var type = (x.Request.ContentType ?? "").Split(';')[0].Trim(); if (!audio.Contains(type)) return Err(400, "نوع التسجيل مش مدعوم.");
+    using var m = new MemoryStream(); await x.Request.Body.CopyToAsync(m); if (m.Length is < 200 or > 400 * 1024) return Err(400, "التسجيل قصير أو طويل زيادة."); return Post(x, id, "voice", type, m.ToArray());
+});
+app.MapGet("/api/talk/voice/{n:long}", (HttpContext x, long n) =>
+{
+    using var c = Open(); using var r = Cmd(c, "SELECT g.Body,g.Voice FROM Msgs g JOIN ChatMembers m ON m.ChatId=g.ChatId AND m.UserId=$u WHERE g.Id=$i AND g.Kind='voice'", ("$u", Cur(x).Id), ("$i", n)).ExecuteReader();
+    return r.Read() ? Results.Bytes((byte[])r.GetValue(1), r.GetString(0), enableRangeProcessing: true) : Err(404, "التسجيل اتمسح.");
+});
+// البلاغ بيوصل لولي أمر الطالب نفسه
+app.MapPost("/api/talk/report/{n:long}", (HttpContext x, long n) =>
+{
+    using var c = Open(); string? who = null, text = null;
+    using (var r = Cmd(c, "SELECT u.Name,g.Kind,g.Body FROM Msgs g JOIN ChatMembers m ON m.ChatId=g.ChatId AND m.UserId=$u JOIN Users u ON u.Id=g.UserId WHERE g.Id=$i AND g.UserId<>$u", ("$u", Cur(x).Id), ("$i", n)).ExecuteReader()) if (r.Read()) { who = r.GetString(0); text = r.GetString(1) == "voice" ? "رسالة صوتية" : r.GetString(1) == "ring" ? "رن عليه" : r.GetString(2); }
+    if (who is null) return Err(404, "الرسالة اتمسحت.");
+    Cmd(c, "INSERT INTO Locs(UserId,At,Kind,Note) VALUES($u,$t,'report',$n)", ("$u", Cur(x).Id), ("$t", Now()), ("$n", JsonSerializer.Serialize(new { name = who, text }))).ExecuteNonQuery(); return Results.Json(new { ok = true });
+});
+
 // فريق الصحاب: بيظهر الاسم الأول والشخصية ونجوم الأسبوع بس
 app.MapGet("/api/team", (HttpContext x) =>
 {
