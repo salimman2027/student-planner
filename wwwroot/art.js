@@ -8,7 +8,8 @@ const KINDS={
  singer:["المغني","المغنية","#ec4899"],ninja:["النينجا","النينجا","#3b82f6"],diver:["الغواص","الغواصة","#14b8c4"],prince:["الأمير","الأميرة","#8b5cf6"],style:["نجم الموضة","نجمة الموضة","#f43f5e"],fly:["الفراشة","الفراشة","#22c55e"],chef:["الشيف","الشيف","#ff8a2b"],doctor:["الدكتور","الدكتورة","#14b8c4"]};
 // صور الشخصيات الواقعية: الملف في av/ والنوع b ولد، g بنت، ومن غير نوع للاتنين
 const PHOTO={r_hero:["hero","b","البطل الخارق"],r_driver:["driver","b","سواق السباقات"],r_basket:["basket","b","نجم السلة"],r_gamer:["gamer","b","الجيمر"],
- g_hero:["hero-g","g","البطلة الخارقة"],g_driver:["driver-g","g","سواقة السباقات"],g_basket:["basket-g","g","نجمة السلة"],g_gamer:["gamer-g","g","الجيمر"]};
+ g_hero:["hero-g","g","البطلة الخارقة"],g_driver:["driver-g","g","سواقة السباقات"],g_basket:["basket-g","g","نجمة السلة"],g_gamer:["gamer-g","g","الجيمر"],
+ a_lion:["lion","","الأسد"],a_tiger:["tiger","","النمر"],a_shepherd:["shepherd","","الجيرمن"],a_boxer:["boxer","","البوكسر"],a_cat:["cat","","القطة"],a_pigeon:["pigeon","","الحمامة"]};
 const photo=k=>`<svg viewBox="0 0 200 204" class="av" role="img" aria-label="${PHOTO[k][2]}"><clipPath id="c-${k}"><rect x="4" y="6" width="192" height="192" rx="44"/></clipPath><image href="av/${PHOTO[k][0]}.webp" x="4" y="6" width="192" height="192" clip-path="url(#c-${k})"/><rect x="4" y="6" width="192" height="192" rx="44" fill="none" stroke="${INK}" stroke-width="6"/></svg>`;
 const PETS=["tiger","lion","panda","dino","robot","cat","bunny","unicorn"];
 const HAIR={b:[["short","قصير"],["curly","كيرلي"],["spiky","سبايكي"]],g:[["long","طويل"],["pony","ديل حصان"],["hijab","حجاب"]]};
