@@ -30,3 +30,9 @@ ASP.NET Core 8 مع قاعدة بيانات SQLite في ملف واحد، من �
 - ما تمسحش `App_Data` وانت بترفع نسخة جديدة، وخد منه نسخة احتياطية بانتظام. مكانه يتغير بالإعداد `DataDir`.
 - فعّل HTTPS على الاستضافة.
 - كلمات السر متخزنة مشفرة في اتجاه واحد (PBKDF2)، فمحدش يقدر يقراها، والمدير يقدر يعمل واحدة جديدة.
+
+## الرفع من GitHub
+
+في Settings ثم Secrets and variables ثم Actions ضيف: `FTP_SERVER` و`FTP_USER` و`FTP_PASSWORD` و`ADMIN_PASSWORD`. بعدها من Actions اختار Deploy واضغط Run workflow.
+
+الرفع على فولدر `/wwwroot`. لو فولدر الموقع مختلف، ضيف متغير (Variable) اسمه `FTP_DIR`. الرفع ما بيمسحش `App_Data`.
