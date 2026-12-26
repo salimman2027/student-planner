@@ -66,7 +66,9 @@ public class MainActivity extends Activity {
                 if (chooser != null) chooser.onReceiveValue(null);
                 chooser = cb; camUri = null;
                 Intent cam = null;
-                try {
+                String[] acc = p.getAcceptTypes();
+                boolean audio = acc != null && acc.length > 0 && acc[0] != null && acc[0].startsWith("audio");
+                if (!audio) try {
                     java.io.File f = new java.io.File(PhotoProvider.dir(MainActivity.this), "cam_" + System.currentTimeMillis() + ".jpg");
                     camUri = Uri.parse("content://" + PhotoProvider.AUTH + "/" + f.getName());
                     cam = new Intent(android.provider.MediaStore.ACTION_IMAGE_CAPTURE).putExtra(android.provider.MediaStore.EXTRA_OUTPUT, camUri).addFlags(Intent.FLAG_GRANT_WRITE_URI_PERMISSION | Intent.FLAG_GRANT_READ_URI_PERMISSION);
@@ -74,8 +76,8 @@ public class MainActivity extends Activity {
                 } catch (Exception ignored) {}
                 try {
                     if (p.isCaptureEnabled() && cam != null) try { startActivityForResult(cam, A_FILE); return true; } catch (ActivityNotFoundException ignored) {}
-                    Intent pick = new Intent(Intent.ACTION_GET_CONTENT).setType("image/*").addCategory(Intent.CATEGORY_OPENABLE);
-                    Intent ch = Intent.createChooser(pick, "اختار صورة");
+                    Intent pick = new Intent(Intent.ACTION_GET_CONTENT).setType(audio ? "audio/*" : "image/*").addCategory(Intent.CATEGORY_OPENABLE);
+                    Intent ch = Intent.createChooser(pick, audio ? "اختار ملف صوت" : "اختار صورة");
                     if (cam != null) ch.putExtra(Intent.EXTRA_INITIAL_INTENTS, new Intent[]{cam});
                     startActivityForResult(ch, A_FILE); return true;
                 } catch (Exception e) { chooser = null; return false; }
