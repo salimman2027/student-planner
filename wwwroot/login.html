@@ -24,7 +24,7 @@ input,select{width:100%;min-height:44px;font-size:16px;background:var(--bg);bord
 label{display:block;font-size:14px;font-weight:600;margin:12px 0 4px}
 .two{display:grid;grid-template-columns:1fr 1fr;gap:0 12px}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
-header{background:var(--main);color:#fff;padding:16px 0}h1{font-size:27px}header{background:#ffd23f!important;color:#1b1f4b!important;border-bottom:4px solid #1b1f4b;text-align:center}.gang{display:flex;justify-content:center;gap:4px}.gang svg{width:31%;max-width:130px;margin-bottom:4px}header a{color:#fff;font-size:14px;padding:10px 0}
+header{background:var(--main);color:#fff;padding:16px 0}h1{font-size:27px}header{background:#ffd23f!important;color:#1b1f4b!important;border-bottom:4px solid #1b1f4b;text-align:center}.eye{position:relative}.eye input{padding-inline-end:58px}.eye button{position:absolute;inset-inline-end:2px;top:50%;transform:translateY(-50%);width:50px;min-height:44px;padding:0;border:0;background:none;display:grid;place-items:center}.keep{display:flex;align-items:center;gap:10px;font-weight:400;min-height:44px;font-size:16px}.keep input{width:24px;min-height:24px;accent-color:#1f47c8}.gang{display:flex;justify-content:center;gap:4px}.gang svg{width:31%;max-width:130px;margin-bottom:4px}header a{color:#fff;font-size:14px;padding:10px 0}
 main{padding-top:20px!important;padding-bottom:48px!important}.warn{color:var(--bad);font-size:14px;font-weight:600;margin:12px 0}.warn.ok{color:var(--ink)}
 form .go{margin-top:4px}.nar{max-width:420px}
 </style>
@@ -33,7 +33,8 @@ form .go{margin-top:4px}.nar{max-width:420px}
 <header><div class="w nar"><div class="gang" id="g"></div><h1>منظم الطالب</h1><p>إزيك يا نجم! يلا ندخل ونكسّر الدنيا.</p></div></header>
 <main class="w nar"><h2 id="t">تسجيل الدخول</h2><p id="h" hidden>أول مرة تفتح البرنامج: اختار اسم مستخدم وكلمة سر للمدير، واحفظهم عندك.</p><form id="f">
 <label for="u">اسم المستخدم</label><input id="u" autocomplete="username" autocapitalize="none" required>
-<label for="p" id="pl">كلمة السر</label><input id="p" type="password" autocomplete="current-password" required>
+<label for="p" id="pl">كلمة السر</label><div class="eye"><input id="p" type="password" autocomplete="current-password" required><button type="button" id="see" aria-label="اظهر كلمة السر" aria-pressed="false"><svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12Q7 5 12 5Q17 5 22 12Q17 19 12 19Q7 19 2 12Z"/><circle cx="12" cy="12" r="3.500"/><path id="sl" d="M4 4L20 20"/></svg></button></div>
+<label class="keep"><input id="kp" type="checkbox" checked>افتكرني على الموبايل ده</label>
 <p class="warn" id="e" role="alert"></p><button class="go" id="b">دخول</button></form>
 <p style="margin-top:20px" id="apk" hidden><a style="color:var(--link)" href="https://github.com/salimman2027/student-planner/releases/latest/download/StudentPlanner.apk">نزّل تطبيق الأندرويد</a></p>
 <p class="m" id="fg" style="margin-top:16px">نسيت كلمة السر؟ اطلب من المدير يعمل لك واحدة جديدة.</p></main>
@@ -44,10 +45,13 @@ document.getElementById("g").innerHTML=[{k:"r_basket"},{k:"g_hero"},{k:"r_gamer"
 const $=i=>document.getElementById(i);
 const api=async(u,m="GET",b)=>{let r;try{r=await fetch("api/"+u,{method:m,headers:b?{"Content-Type":"application/json"}:{},body:b?JSON.stringify(b):undefined})}catch(e){throw Error("مفيش اتصال بالسيرفر. جرب تاني.")}
   const j=await r.json().catch(()=>({}));if(r.status===401&&u!=="login")location.replace("login.html");if(!r.ok)throw Error(j.error||"حصل خطأ. جرب تاني.");return j};
-$("apk").hidden=!/Android/i.test(navigator.userAgent)||!!window.SPNative;let mode="login";
+$("apk").hidden=!/Android/i.test(navigator.userAgent)||!!window.SPNative;$("see").onclick=()=>{const v=$("p").type==="password";$("p").type=v?"text":"password";$("sl").style.display=v?"none":"";$("see").setAttribute("aria-pressed",v);$("see").setAttribute("aria-label",v?"خبّي كلمة السر":"اظهر كلمة السر")};
+// بنفتكر اسم المستخدم بس، وكلمة السر عمرها ما بتتحفظ هنا
+try{const n=localStorage.getItem("sp-user");if(n!==null){$("u").value=n;$("p").focus()}$("kp").checked=localStorage.getItem("sp-keep")!=="0"}catch(e){}
+let mode="login";
 api("setup").then(r=>{if(!r.needed)return;mode="setup";$("t").textContent="إنشاء حساب المدير";$("h").hidden=false;$("fg").hidden=true;$("b").textContent="إنشاء الحساب";$("u").value||="admin";$("pl").textContent="كلمة السر، 8 حروف أو أكتر";$("p").autocomplete="new-password"}).catch(x=>$("e").textContent=x.message);
 $("f").onsubmit=async e=>{e.preventDefault();$("e").textContent="";const b=e.submitter||$("f").querySelector("button");b.disabled=true;
-  try{const r=await api(mode,"POST",{username:$("u").value,password:$("p").value});location.replace(({admin:"admin.html",parent:"parent.html"})[r.role]||"./")}catch(x){$("e").textContent=x.message}b.disabled=false};
+  try{const r=await api(mode,"POST",{username:$("u").value,password:$("p").value,keep:$("kp").checked});try{$("kp").checked?localStorage.setItem("sp-user",$("u").value.trim()):localStorage.removeItem("sp-user");localStorage.setItem("sp-keep",$("kp").checked?"1":"0")}catch(e){}location.replace(({admin:"admin.html",parent:"parent.html"})[r.role]||"./")}catch(x){$("e").textContent=x.message}b.disabled=false};
 }
 </script>
 </body>

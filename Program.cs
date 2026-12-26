@@ -79,10 +79,11 @@ static bool GoodPw(string p) => p.Length is >= 8 and <= 100;
 string Sign(string s) => Convert.ToHexString(HMACSHA256.HashData(key, Encoding.UTF8.GetBytes(s)));
 var dummy = HashPw("not-a-real-password");
 
-void SetSession(HttpContext x, string id, long ver)
+// من غير «افتكرني» الجلسة بتنتهي مع قفل المتصفح، وبحد أقصى 12 ساعة
+void SetSession(HttpContext x, string id, long ver, bool keep = true)
 {
-    var p = $"{id}.{ver}.{DateTimeOffset.UtcNow.AddDays(30).ToUnixTimeSeconds()}";
-    x.Response.Cookies.Append(Cookie, p + "." + Sign(p), new CookieOptions { HttpOnly = true, SameSite = SameSiteMode.Strict, Secure = x.Request.IsHttps, MaxAge = TimeSpan.FromDays(30), Path = "/" });
+    var p = $"{id}.{ver}.{DateTimeOffset.UtcNow.AddHours(keep ? 720 : 12).ToUnixTimeSeconds()}";
+    x.Response.Cookies.Append(Cookie, p + "." + Sign(p), new CookieOptions { HttpOnly = true, SameSite = SameSiteMode.Strict, Secure = x.Request.IsHttps, MaxAge = keep ? TimeSpan.FromDays(30) : null, Path = "/" });
 }
 User? Me(HttpContext x)
 {
@@ -148,7 +149,7 @@ app.MapPost("/api/login", (HttpContext x, JsonElement b) =>
     if (active == 0) return Err(403, "الحساب موقوف. كلّم المدير.");
     fails.TryRemove(k, out _);
     Cmd(c, "UPDATE Users SET LastLogin=$t WHERE Id=$i", ("$t", Now()), ("$i", id)).ExecuteNonQuery();
-    SetSession(x, id!, ver);
+    SetSession(x, id!, ver, !(b.TryGetProperty("keep", out var kp) && kp.ValueKind == JsonValueKind.False));
     return Results.Json(new { role });
 });
 // إنشاء حساب المدير: شغالة بس طول ما مفيش مدير
@@ -184,7 +185,7 @@ app.MapPost("/api/password", (HttpContext x, JsonElement b) =>
     var ver = (long)up.ExecuteScalar()!;
     if (hasVault && vault is not null) { using var uv = Cmd(c, "UPDATE Docs SET Data=$d WHERE UserId=$i AND Col='profile' AND Id='vault'", ("$d", vault), ("$i", m.Id)); uv.Transaction = tx; uv.ExecuteNonQuery(); }
     tx.Commit();
-    SetSession(x, m.Id, ver);
+    var left = (x.Request.Cookies[Cookie] ?? "").Split('.'); SetSession(x, m.Id, ver, left.Length == 4 && long.TryParse(left[2], out var ex) && ex > DateTimeOffset.UtcNow.AddHours(12).ToUnixTimeSeconds());
     return Results.Json(new { ok = true });
 });
 
