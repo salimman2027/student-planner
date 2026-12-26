@@ -35,14 +35,13 @@ using (var c = Open())
     // مفتاح توقيع الجلسات: عشوائي ويتعمل مرة واحدة
     Cmd(c, "INSERT OR IGNORE INTO Meta VALUES('key',$v)", ("$v", Convert.ToBase64String(RandomNumberGenerator.GetBytes(32)))).ExecuteNonQuery();
     key = Convert.FromBase64String((string)Cmd(c, "SELECT V FROM Meta WHERE K='key'").ExecuteScalar()!);
-    // أول مدير: كلمة السر من الإعدادات، ومن غيرها ما بيتعملش حساب
+    // أول مدير: من الإعدادات لو موجودة، ومن غيرها بيتعمل من صفحة الدخول أول مرة
     if ((long)Cmd(c, "SELECT COUNT(*) FROM Users WHERE Role='admin'").ExecuteScalar()! == 0)
     {
         var pw = builder.Configuration["Admin:Password"] ?? "";
         if (pw.Length >= 8)
             Cmd(c, "INSERT INTO Users(Id,Username,Name,Hash,Role,Created) VALUES($i,$u,'المدير',$h,'admin',$t)", ("$i", NewId()),
                 ("$u", (builder.Configuration["Admin:Username"] ?? "admin").Trim().ToLowerInvariant()), ("$h", HashPw(pw)), ("$t", Now())).ExecuteNonQuery();
-        else app.Logger.LogWarning("No admin account yet: set Admin:Password (8+ characters) in appsettings.Production.json and restart");
     }
 }
 
@@ -89,7 +88,7 @@ app.Use(async (x, next) =>
     if (x.Request.Path.StartsWithSegments("/api"))
     {
         x.Response.Headers.CacheControl = "no-store";
-        if (x.Request.Path != "/api/login")
+        if (x.Request.Path != "/api/login" && x.Request.Path != "/api/setup")
         {
             var me = Me(x);
             if (me is null) { await Err(401, "سجّل دخولك الأول.").ExecuteAsync(x); return; }
@@ -120,6 +119,21 @@ app.MapPost("/api/login", (HttpContext x, JsonElement b) =>
     Cmd(c, "UPDATE Users SET LastLogin=$t WHERE Id=$i", ("$t", Now()), ("$i", id)).ExecuteNonQuery();
     SetSession(x, id!, ver);
     return Results.Json(new { role });
+});
+// إنشاء حساب المدير: شغالة بس طول ما مفيش مدير
+app.MapGet("/api/setup", () => { using var c = Open(); return Results.Json(new { needed = (long)Cmd(c, "SELECT COUNT(*) FROM Users WHERE Role='admin'").ExecuteScalar()! == 0 }); });
+app.MapPost("/api/setup", (HttpContext x, JsonElement b) =>
+{
+    var u = Str(b, "username").Trim().ToLowerInvariant(); var p = Str(b, "password"); var id = NewId();
+    using var c = Open();
+    if ((long)Cmd(c, "SELECT COUNT(*) FROM Users WHERE Role='admin'").ExecuteScalar()! > 0) return Err(403, "حساب المدير معمول قبل كده.");
+    if (!Regex.IsMatch(u, @"^[\p{L}\p{N}._-]{3,30}\z")) return Err(400, "اسم المستخدم من 3 إلى 30 حرف أو رقم، من غير مسافات.");
+    if (!GoodPw(p)) return Err(400, "كلمة السر لازم تكون 8 حروف أو أكتر.");
+    // الشرط جوه نفس الأمر عشان لو طلبين وصلوا مع بعض يتعمل مدير واحد بس
+    if (Cmd(c, "INSERT INTO Users(Id,Username,Name,Hash,Role,Created) SELECT $i,$u,'المدير',$h,'admin',$t WHERE NOT EXISTS(SELECT 1 FROM Users WHERE Role='admin')",
+        ("$i", id), ("$u", u), ("$h", HashPw(p)), ("$t", Now())).ExecuteNonQuery() == 0) return Err(403, "حساب المدير معمول قبل كده.");
+    SetSession(x, id, 1);
+    return Results.Json(new { role = "admin" });
 });
 app.MapPost("/api/logout", (HttpContext x) => { x.Response.Cookies.Delete(Cookie); return Results.Json(new { ok = true }); });
 app.MapGet("/api/me", (HttpContext x) => { var m = Cur(x); return Results.Json(new { username = m.Username, name = m.Name, role = m.Role }); });

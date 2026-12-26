@@ -11,18 +11,15 @@ ASP.NET Core 8 مع قاعدة بيانات SQLite في ملف واحد، من �
 - `admin.html`: المدير يضيف الطلبة ويغير كلمات السر ويوقف الحسابات
 - `account.html`: تغيير كلمة السر والخروج
 
-## أول تشغيل
+## التشغيل على MonsterASP.NET
 
-1. اعمل ملف `appsettings.Production.json` جنب البرنامج على السيرفر، وما ترفعوش على GitHub:
+1. في Git deploy اربط `salimman2027/student-planner.git`، فرع `main`، ونوع Build .NET app.
+2. اضغط Pull latest وبعدها Build & publish.
+3. افتح `/login.html` على طول واعمل حساب المدير. الصفحة دي بتشتغل مرة واحدة، وأول واحد يفتحها هو اللي يعمل الحساب.
 
-   ```json
-   { "Admin": { "Username": "admin", "Password": "اكتب كلمة سر قوية هنا" } }
-   ```
+للتحديث التلقائي مع كل تعديل في GitHub: فعّل Deploy on push في الاستضافة (خطة Premium)، وضيف الـwebhook في GitHub. ومن غيره كرر الخطوة 2.
 
-2. شغّل `dotnet publish -c Release -o publish` وارفع محتويات `publish` على الاستضافة.
-3. افتح `/login.html` وادخل بحساب المدير. الحساب بيتعمل أول تشغيل بس، وبعدها غيّر كلمة السر من «حسابي».
-
-للتجربة على جهازك: `Admin__Password=كلمة-السر dotnet run`
+للتجربة على جهازك: `dotnet run`
 
 ## مهم
 
@@ -30,9 +27,3 @@ ASP.NET Core 8 مع قاعدة بيانات SQLite في ملف واحد، من �
 - ما تمسحش `App_Data` وانت بترفع نسخة جديدة، وخد منه نسخة احتياطية بانتظام. مكانه يتغير بالإعداد `DataDir`.
 - فعّل HTTPS على الاستضافة.
 - كلمات السر متخزنة مشفرة في اتجاه واحد (PBKDF2)، فمحدش يقدر يقراها، والمدير يقدر يعمل واحدة جديدة.
-
-## الرفع من GitHub
-
-في Settings ثم Secrets and variables ثم Actions ضيف: `FTP_SERVER` و`FTP_USER` و`FTP_PASSWORD` و`ADMIN_PASSWORD`. بعدها من Actions اختار Deploy واضغط Run workflow.
-
-الرفع على فولدر `/wwwroot`. لو فولدر الموقع مختلف، ضيف متغير (Variable) اسمه `FTP_DIR`. الرفع ما بيمسحش `App_Data`.
