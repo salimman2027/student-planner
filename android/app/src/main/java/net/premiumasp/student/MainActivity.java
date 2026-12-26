@@ -102,6 +102,10 @@ public class MainActivity extends Activity {
             Net.prefs(MainActivity.this).edit().putString("rem", j).putLong("remAt", System.currentTimeMillis()).apply(); Reminders.schedule(MainActivity.this);
             if (Build.VERSION.SDK_INT >= 33) runOnUiThread(() -> { if (!has(Manifest.permission.POST_NOTIFICATIONS) && !Net.prefs(MainActivity.this).getBoolean("asked", false)) { Net.prefs(MainActivity.this).edit().putBoolean("asked", true).apply(); requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS}, 9); } });
         }
+        @JavascriptInterface public boolean screenOk() { return ScreenTime.allowed(MainActivity.this); }
+        @JavascriptInterface public String screenMins() { return "" + ScreenTime.minutes(MainActivity.this); }
+        @JavascriptInterface public void screenAsk() { runOnUiThread(() -> { try { startActivity(new Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS)); } catch (Exception e) { toast("افتح إعدادات الموبايل ودوّر على «الوصول لبيانات الاستخدام»"); } }); }
+        @JavascriptInterface public void screenLimit(int max, String msgs) { Net.prefs(MainActivity.this).edit().putInt("scrMax", Math.max(0, max)).putString("scrMsg", msgs == null || msgs.length() > 5000 ? "[]" : msgs).apply(); ScreenTime.schedule(MainActivity.this); }
         @JavascriptInterface public void setHome(String p) { Net.prefs(MainActivity.this).edit().putString("home", p != null && p.matches("-?[0-9.]+,-?[0-9.]+") ? p : "").apply(); }
         @JavascriptInterface public void openApp(String id) { runOnUiThread(() -> {
             if (!Arrays.asList("sinet.startup.inDriver", "com.careem.acma", "com.didiglobal.passenger").contains(id)) return;
@@ -109,7 +113,7 @@ public class MainActivity extends Activity {
             try { startActivity(i != null ? i : new Intent(Intent.ACTION_VIEW, Uri.parse("https://play.google.com/store/apps/details?id=" + id))); toast("الوجهة اتنسخت، الصقها في التطبيق"); } catch (Exception e) { toast("ما اتفتحش"); }
         }); }
         @JavascriptInterface public void stopAll() { runOnUiThread(() -> {
-            Net.prefs(MainActivity.this).edit().clear().commit(); Reminders.schedule(MainActivity.this);
+            Net.prefs(MainActivity.this).edit().clear().commit(); Reminders.schedule(MainActivity.this); ScreenTime.schedule(MainActivity.this);
             stopService(new Intent(MainActivity.this, OutService.class)); stopService(new Intent(MainActivity.this, WatchService.class));
         }); }
         @JavascriptInterface public void speak() { runOnUiThread(() -> {
@@ -163,6 +167,7 @@ public class MainActivity extends Activity {
             if (t != null && !t.isEmpty()) web.evaluateJavascript("window.nativeSpeech&&nativeSpeech(" + org.json.JSONObject.quote(t.get(0)) + ")", null);
         }
     }
+    @Override protected void onResume() { super.onResume(); changed(); }
     @Override protected void onPause() { super.onPause(); CookieManager.getInstance().flush(); }
     @Override protected void onDestroy() { if (self.get() == this) self = new WeakReference<>(null); web.destroy(); super.onDestroy(); }
     @Override public void onBackPressed() { if (web.canGoBack()) web.goBack(); else super.onBackPressed(); }
