@@ -136,6 +136,7 @@ app.Use(async (x, next) =>
 });
 app.UseDefaultFiles();
 app.UseStaticFiles();
+app.MapGet("/streamtest", async (HttpContext x) => { x.Response.ContentType = "text/event-stream"; x.Response.Headers.CacheControl = "no-store, no-transform"; x.Features.Get<IHttpResponseBodyFeature>()?.DisableBuffering(); for (var i = 0; i < 6; i++) { await x.Response.WriteAsync($"data: {i}\n\n", x.RequestAborted); await x.Response.Body.FlushAsync(x.RequestAborted); await Task.Delay(500, x.RequestAborted); } });
 User Cur(HttpContext x) => (User)x.Items["me"]!;
 
 app.MapPost("/api/login", (HttpContext x, JsonElement b) =>
