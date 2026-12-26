@@ -44,6 +44,8 @@ using (var c = Open())
         CREATE TABLE IF NOT EXISTS Members(UserId TEXT PRIMARY KEY REFERENCES Users(Id) ON DELETE CASCADE, Code TEXT NOT NULL REFERENCES Teams(Code) ON DELETE CASCADE);
         CREATE TABLE IF NOT EXISTS Meta(K TEXT PRIMARY KEY, V TEXT NOT NULL);").ExecuteNonQuery();
     if ((long)Cmd(c, "SELECT COUNT(*) FROM pragma_table_info('Locs') WHERE name='Note'").ExecuteScalar()! == 0) Cmd(c, "ALTER TABLE Locs ADD COLUMN Note TEXT").ExecuteNonQuery();
+    if ((long)Cmd(c, "SELECT COUNT(*) FROM pragma_table_info('Users') WHERE name='Email'").ExecuteScalar()! == 0) Cmd(c, "ALTER TABLE Users ADD COLUMN Email TEXT; ALTER TABLE Users ADD COLUMN MailOn INTEGER NOT NULL DEFAULT 0").ExecuteNonQuery();
+    Cmd(c, "CREATE TABLE IF NOT EXISTS MailLog(UserId TEXT NOT NULL, Day TEXT NOT NULL, PRIMARY KEY(UserId, Day))").ExecuteNonQuery();
     // مفتاح توقيع الجلسات: عشوائي ويتعمل مرة واحدة
     Cmd(c, "INSERT OR IGNORE INTO Meta VALUES('key',$v)", ("$v", Convert.ToBase64String(RandomNumberGenerator.GetBytes(32)))).ExecuteNonQuery();
     key = Convert.FromBase64String((string)Cmd(c, "SELECT V FROM Meta WHERE K='key'").ExecuteScalar()!);
@@ -178,6 +180,73 @@ app.MapPost("/api/verify", (HttpContext x, JsonElement b) =>
     using var c = Open();
     if (!CheckPw(Str(b, "password"), (string)Cmd(c, "SELECT Hash FROM Users WHERE Id=$i", ("$i", Cur(x).Id)).ExecuteScalar()!)) { Fail(k); return Err(400, "باسورد الدخول غلط."); }
     return Results.Json(new { ok = true });
+});
+
+// إيميل بكرة لولي الأمر، الساعة 9 بالليل بتوقيت القاهرة
+var cairo = TimeZoneInfo.TryFindSystemTimeZoneById("Africa/Cairo", out var tz) ? tz : TimeZoneInfo.FindSystemTimeZoneById("Egypt Standard Time");
+string Seal(string s) { var n = RandomNumberGenerator.GetBytes(12); var d = Encoding.UTF8.GetBytes(s); var o = new byte[d.Length]; var t = new byte[16]; using var a = new AesGcm(key, 16); a.Encrypt(n, d, o, t); return Convert.ToBase64String([.. n, .. t, .. o]); }
+string Unseal(string s) { var b = Convert.FromBase64String(s); var o = new byte[b.Length - 28]; using var a = new AesGcm(key, 16); a.Decrypt(b.AsSpan(0, 12), b.AsSpan(28), b.AsSpan(12, 16), o); return Encoding.UTF8.GetString(o); }
+JsonElement? Smtp(SqliteConnection c) => Cmd(c, "SELECT V FROM Meta WHERE K='smtp'").ExecuteScalar() is string v ? JsonSerializer.Deserialize<JsonElement>(Unseal(v)) : null;
+async Task Send(JsonElement s, string to, string subject, string text)
+{
+    var m = new MimeKit.MimeMessage(); m.From.Add(new MimeKit.MailboxAddress("منظم الطالب", Str(s, "from"))); m.To.Add(MimeKit.MailboxAddress.Parse(to)); m.Subject = subject; m.Body = new MimeKit.TextPart("plain") { Text = text };
+    using var q = new MailKit.Net.Smtp.SmtpClient { Timeout = 20000, CheckCertificateRevocation = false }; var port = s.GetProperty("port").GetInt32();
+    await q.ConnectAsync(Str(s, "host"), port, port == 465 ? MailKit.Security.SecureSocketOptions.SslOnConnect : MailKit.Security.SecureSocketOptions.StartTls);
+    await q.AuthenticateAsync(Str(s, "user"), Str(s, "pass")); await q.SendAsync(new MailKit.SendRequest(m)); await q.DisconnectAsync(true);
+}
+static bool GoodMail(string e) => e.Length <= 120 && Regex.IsMatch(e, @"^[^\s@<>,;""]+@[^\s@<>,;""]+\.[A-Za-z]{2,}\z");
+string? Tomorrow(SqliteConnection c, string parent, DateTime day)
+{
+    var b = new StringBuilder(); var kids = new List<(string id, string name)>();
+    using (var r = Cmd(c, "SELECT u.Id,u.Name FROM Links l JOIN Users u ON u.Id=l.StudentId AND u.Active=1 WHERE l.ParentId=$p ORDER BY u.Name", ("$p", parent)).ExecuteReader()) while (r.Read()) kids.Add((r.GetString(0), r.GetString(1)));
+    foreach (var k in kids)
+    {
+        var l = new List<string>(); var ex = new List<string>();
+        using var r = Cmd(c, "SELECT Col,Data FROM Docs WHERE UserId=$s AND Col IN ('slots','upcoming')", ("$s", k.id)).ExecuteReader();
+        while (r.Read())
+        {
+            var d = JsonSerializer.Deserialize<JsonElement>(r.GetString(1));
+            if (r.GetString(0) == "upcoming") { if (Str(d, "date") == day.ToString("yyyy-MM-dd")) ex.Add("امتحان " + Str(d, "subject")); }
+            else if (Str(d, "type") != "rest" && d.TryGetProperty("days", out var ds) && ds.ValueKind == JsonValueKind.Array && ds.EnumerateArray().Any(e => e.ValueKind == JsonValueKind.Number && e.GetInt32() == (int)day.DayOfWeek)) l.Add($"{Str(d, "from")} - {Str(d, "to")}  {Str(d, "title")}");
+        }
+        if (l.Count + ex.Count == 0) continue;
+        l.Sort(StringComparer.Ordinal); b.Append(k.name).Append(":\n"); foreach (var e in ex.Concat(l)) b.Append("  • ").Append(e).Append('\n'); b.Append('\n');
+    }
+    return b.Length == 0 ? null : $"مساء الخير،\n\nده جدول بكرة {day:dd/MM/yyyy}:\n\n{b}عشان توقف الرسايل دي، افتح صفحتك في منظم الطالب واقفل «إيميل كل يوم».";
+}
+var mailLock = new SemaphoreSlim(1, 1);
+async Task DailyMail()
+{
+    var now = TimeZoneInfo.ConvertTimeFromUtc(DateTime.UtcNow, cairo); if (now.Hour < 21 || !await mailLock.WaitAsync(0)) return;
+    try
+    {
+        using var c = Open(); if (Smtp(c) is not { } s) return; var day = now.ToString("yyyy-MM-dd"); var ps = new List<(string id, string mail)>();
+        using (var r = Cmd(c, "SELECT Id,Email FROM Users WHERE Role='parent' AND Active=1 AND MailOn=1 AND Email IS NOT NULL AND Id NOT IN (SELECT UserId FROM MailLog WHERE Day=$d)", ("$d", day)).ExecuteReader()) while (r.Read()) ps.Add((r.GetString(0), r.GetString(1)));
+        foreach (var p in ps)
+            try { if (Tomorrow(c, p.id, now.Date.AddDays(1)) is { } t) await Send(s, p.mail, "جدول بكرة", t); Cmd(c, "INSERT OR IGNORE INTO MailLog VALUES($u,$d)", ("$u", p.id), ("$d", day)).ExecuteNonQuery(); }
+            catch (Exception e) { app.Logger.LogError("Daily mail failed: {Type}", e.GetType().Name); }
+    }
+    finally { mailLock.Release(); }
+}
+_ = Task.Run(async () => { using var t = new PeriodicTimer(TimeSpan.FromMinutes(5)); do { try { await DailyMail(); } catch (Exception e) { app.Logger.LogError("Mail timer: {Type}", e.GetType().Name); } } while (await t.WaitForNextTickAsync(app.Lifetime.ApplicationStopping)); });
+app.MapGet("/api/parents/smtp", () => { using var c = Open(); var s = Smtp(c); return Results.Json(new { ready = s is not null, host = s is { } v ? Str(v, "host") : "", port = s is { } w ? w.GetProperty("port").GetInt32() : 587, user = s is { } z ? Str(z, "user") : "" }); });
+app.MapPost("/api/parents/smtp", async (JsonElement b) =>
+{
+    var port = b.TryGetProperty("port", out var pv) && pv.TryGetInt32(out var n) ? n : 0; var user = Str(b, "user").Trim(); var host = Str(b, "host").Trim(); var to = Str(b, "test").Trim(); var pass = Str(b, "pass");
+    if (host.Length is 0 or > 200 || port is not (587 or 465)) return Err(400, "اكتب السيرفر، والبورت 587 أو 465.");
+    if (!GoodMail(user)) return Err(400, "اليوزر لازم يكون إيميل كامل."); if (!GoodMail(to)) return Err(400, "اكتب إيميل صح نبعت له التجربة.");
+    using var c = Open(); if (pass == "" && Smtp(c) is { } old && Str(old, "host") == host && Str(old, "user") == user) pass = Str(old, "pass"); if (pass == "") return Err(400, "اكتب كلمة سر الإيميل.");
+    var j = JsonSerializer.SerializeToElement(new { host, port, user, pass, from = user });
+    try { await Send(j, to, "تجربة من منظم الطالب", "الإيميل شغال. ولي الأمر يقدر دلوقتي يفعّل ملخص بكرة من صفحته."); }
+    catch (Exception e) { return Err(400, e is MailKit.Security.AuthenticationException ? "الإيميل أو كلمة السر غلط. لو Gmail لازم App Password." : "الإيميل ما اتبعتش. راجع السيرفر والبورت وكلمة السر."); }
+    Cmd(c, "INSERT INTO Meta VALUES('smtp',$v) ON CONFLICT(K) DO UPDATE SET V=$v", ("$v", Seal(j.GetRawText()))).ExecuteNonQuery();
+    return Results.Json(new { ok = true });
+});
+app.MapGet("/api/children/mail", (HttpContext x) => { using var c = Open(); using var r = Cmd(c, "SELECT Email,MailOn FROM Users WHERE Id=$i", ("$i", Cur(x).Id)).ExecuteReader(); r.Read(); return Results.Json(new { email = r.IsDBNull(0) ? "" : r.GetString(0), on = r.GetInt64(1) == 1, ready = Smtp(c) is not null }); });
+app.MapPost("/api/children/mail", (HttpContext x, JsonElement b) =>
+{
+    var on = b.TryGetProperty("on", out var o) && o.ValueKind == JsonValueKind.True; var e = Str(b, "email").Trim(); if (on && !GoodMail(e)) return Err(400, "اكتب إيميل صح.");
+    using var c = Open(); Cmd(c, "UPDATE Users SET Email=$e,MailOn=$o WHERE Id=$i", ("$e", GoodMail(e) ? e : null), ("$o", on ? 1 : 0), ("$i", Cur(x).Id)).ExecuteNonQuery(); return Results.Json(new { ok = true });
 });
 
 // إدارة الطلبة وأولياء الأمور (المدير بس)

@@ -37,7 +37,8 @@ dialog{width:min(460px,calc(100% - 24px));max-height:92dvh;overflow:auto;border:
 <body>
 <header><div class="w"><div class="row"><h1>الحسابات</h1><a href="account.html">حسابي</a></div></div></header>
 <main class="w"><div class="tabs"><button data-k="students">الطلبة</button><button data-k="parents">أولياء الأمور</button></div><div class="row"><h2 id="c">الطلبة</h2><button class="go" id="new">إضافة طالب</button></div>
-<label for="q">بحث</label><input id="q" type="search" placeholder="الاسم أو اسم المستخدم"><p class="warn" id="m" role="status"></p><div id="l"></div></main>
+<label for="q">بحث</label><input id="q" type="search" placeholder="الاسم أو اسم المستخدم"><p class="warn" id="m" role="status"></p><div id="l"></div>
+<details id="sm" style="margin-top:28px"><summary style="min-height:44px;font-weight:600;cursor:pointer">إعدادات إيميل ملخص بكرة</summary><p class="m" id="ss"></p><form id="sf"><label for="sh">سيرفر الإيميل (SMTP)</label><input id="sh" dir="ltr" placeholder="smtp.gmail.com" required><label for="sp">البورت</label><select id="sp"><option>587</option><option>465</option></select><label for="su">الإيميل اللي هيبعت</label><input id="su" dir="ltr" type="email" autocomplete="off" required><label for="sk">كلمة سر الإيميل</label><input id="sk" type="password" autocomplete="new-password"><label for="st1">ابعت تجربة على</label><input id="st1" dir="ltr" type="email" required><p class="warn" id="se" role="alert"></p><button class="go">جرّب واحفظ</button><p class="m" style="margin-top:10px">لو Gmail: السيرفر smtp.gmail.com والبورت 587، وكلمة السر تكون App Password مش كلمة سر حسابك.</p></form></details></main>
 <dialog id="d"><form id="f"><h2 id="t"></h2>
 <label for="n">الاسم</label><input id="n" maxlength="80" autocomplete="off" required>
 <label for="u">اسم المستخدم</label><input id="u" maxlength="30" autocomplete="off" autocapitalize="none" required>
@@ -70,6 +71,8 @@ $("k").onclose=()=>{$("kp").textContent=""};
 $("cp").onclick=async()=>{try{await navigator.clipboard.writeText(`منظم الطالب\n${new URL("login.html",location)}\nاسم المستخدم: ${$("ku").textContent}\nكلمة السر: ${$("kp").textContent}`);$("cp").textContent="اتنسخ"}catch(x){$("cp").textContent="انسخها يدوي"}};
 $("del").onclick=async()=>{if($("del").textContent==="حذف"){$("del").textContent="اضغط تاني لحذف الحساب وكل بياناته";return}
   try{await api(K+"/"+id,"DELETE");$("d").close();load()}catch(x){$("e").textContent=x.message}};
+$("sm").ontoggle=async()=>{if(!$("sm").open)return;try{const s=await api("parents/smtp");$("ss").textContent=s.ready?"الإيميل شغال. سيب كلمة السر فاضية لو مش هتتغير.":"لسه ما اتظبطش، فملخص بكرة مش بيتبعت إيميل.";$("sh").value=s.host;$("sp").value=s.port;$("su").value=s.user}catch(x){$("se").textContent=x.message}};
+$("sf").onsubmit=async e=>{e.preventDefault();const b=$("sf").querySelector("button");b.disabled=true;$("se").textContent="بنجرّب…";try{await api("parents/smtp","POST",{host:$("sh").value,port:+$("sp").value,user:$("su").value,pass:$("sk").value,test:$("st1").value});$("sk").value="";$("se").textContent="اتبعتت التجربة واتحفظ. بص في الإيميل.";$("se").className="warn ok"}catch(x){$("se").textContent=x.message;$("se").className="warn"}b.disabled=false};
 document.querySelectorAll("[data-k]").forEach(b=>b.onclick=()=>{K=b.dataset.k;L=[];$("q").value="";draw();load()});
 load();
 }

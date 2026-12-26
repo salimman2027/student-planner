@@ -1,0 +1,13 @@
+name: Wake site
+# الاستضافة ممكن تنيّم الموقع، فبنصحّيه حوالين 9 بالليل عشان إيميل بكرة يتبعت
+on:
+  schedule:
+    - cron: '7,22,37,52 18-20 * * *'
+  workflow_dispatch:
+permissions: {}
+jobs:
+  wake:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - run: curl -fsS --retry 3 --max-time 60 -o /dev/null https://student-planner.premiumasp.net/api/setup

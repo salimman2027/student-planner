@@ -36,7 +36,7 @@ form .go{margin-top:4px}.nar{max-width:420px}
 </head>
 <body>
 <header><div class="w"><div class="row"><h1>أولادي</h1><a href="account.html">حسابي</a></div></div></header>
-<main class="w"><p class="warn" id="e" role="alert"></p><div class="kid" id="nt" hidden></div><div id="l" aria-live="polite"><p>جاري التحميل…</p></div>
+<main class="w"><p class="warn" id="e" role="alert"></p><div class="kid" id="nt" hidden></div><form class="kid" id="mf" hidden><h3 style="margin-top:0">إيميل كل يوم بجدول بكرة</h3><p class="m" id="ms"></p><label for="me1">إيميلك</label><input id="me1" type="email" dir="ltr" autocomplete="email"><label style="display:flex;gap:10px;align-items:center;font-weight:400"><input id="mo" type="checkbox" style="width:22px;min-height:22px"> ابعتلي كل يوم الساعة 9 بالليل</label><p class="warn" id="mr" role="status"></p><button class="btn map">احفظ</button></form><div id="l" aria-live="polite"><p>جاري التحميل…</p></div>
 <p class="m">الصفحة بتتحدث كل 20 ثانية طول ما هي مفتوحة. الإشعارات وهي مقفولة محتاجة تطبيق الأندرويد. المكان بيوصل لما ابنك يبعته أو يشغّل «أنا بره»، وبيتمسح بعد 7 أيام.</p></main>
 <script src="art.js"></script><script src="trips.js"></script>
 <script>
@@ -73,6 +73,8 @@ async function report(id){const d=await api(`children/${id}/report`),n=new Date(
   return`<h3>${MN[n.getMonth()]}</h3><p>ذاكر ${dur(A.t)} في ${A.d} يوم. الشهر اللي فات كله ${dur(B.t)}.</p>${Object.entries(by).sort((a,b)=>b[1]-a[1]).map(([t,m])=>`<div>${esc(t)}: ${dur(m)}<div class="b"><i style="width:${m/mx*100}%"></i></div></div>`).join("")}<h3>الامتحانات</h3>${ex.map(x=>`<div class="li"><span>${esc(x.subject)}<br><span class="m">${MN[x.month.split("-")[1]-1]||""}</span></span><b>${esc(x.score)} من ${esc(x.max)}</b></div>`).join("")||"<p>مفيش درجات متسجلة الشهرين دول.</p>"}<p class="m">الأرقام دي اللي سجّلها هو بنفسه.</p>`}
 function notif(){const a=window.SPNative,w=$("nt");if(a){const on=a.watching();w.hidden=false;w.innerHTML=`<h3>إشعارات النجدة ${on?"شغالة":"مقفولة"}</h3><p class="m">${on?"هيوصلك إشعار لما ابنك يدوس SOS أو يطمّنك، خلال دقيقة أو اتنين طول ما النت شغال.":"شغّلها عشان يوصلك SOS والتطبيق مقفول."}</p><button class="btn ${on?"":"map"}" data-watch="${on?0:1}">${on?"اقفل الإشعارات":"شغّل الإشعارات"}</button>`}else if(/Android/i.test(navigator.userAgent)){w.hidden=false;w.innerHTML=`<h3>عايز إشعار لما يدوس SOS؟</h3><p class="m">نزّل تطبيق الأندرويد وادخل بنفس الحساب.</p><a class="btn map" href="https://github.com/salimman2027/student-planner/releases/latest/download/StudentPlanner.apk">نزّل التطبيق</a>`}}
 window.nativeChanged=notif;notif();
+api("children/mail").then(m=>{$("mf").hidden=false;$("me1").value=m.email;$("mo").checked=m.on;$("ms").textContent=m.ready?"":"المدير لسه ما ظبطش الإيميل، فمش هيوصلك حاجة لحد ما يظبطه."}).catch(()=>{});
+$("mf").onsubmit=async e=>{e.preventDefault();try{await api("children/mail","POST",{email:$("me1").value,on:$("mo").checked});$("mr").textContent="اتحفظ."}catch(x){$("mr").textContent=x.message}};
 document.addEventListener("click",async e=>{const q=e.target.closest("button");if(q){const x=q.dataset;try{if(x.app){try{await navigator.clipboard.writeText(x.c)}catch(y){}const u="https://play.google.com/store/apps/details?id="+x.app;if(window.SPNative?.openApp)SPNative.openApp(x.app);else location.href=u;return}
   if(x.watch){SPNative.watch(x.watch==="1");return}
   if(x.claim){q.disabled=true;await api(`children/${x.kid}/claim`,"POST",{ref:x.claim,ok:x.v==="1"});return load()}
