@@ -100,6 +100,7 @@ public class MainActivity extends Activity {
         @JavascriptInterface public void stopOut() { runOnUiThread(() -> { try { start(new Intent(MainActivity.this, OutService.class).setAction(OutService.HOME)); } catch (Exception ignored) {} }); }
         @JavascriptInterface public boolean watching() { return Net.prefs(MainActivity.this).getBoolean("watch", false); }
         @JavascriptInterface public void watchKid(boolean on) { setWatch(on, true); }
+        @JavascriptInterface public void watchAdmin(boolean on) { Net.prefs(MainActivity.this).edit().putBoolean("boss", on).apply(); setWatch(on, false); }
         @JavascriptInterface public void watch(boolean on) { setWatch(on, false); }
         void setWatch(boolean on, boolean kid) { runOnUiThread(() -> {
             Net.prefs(MainActivity.this).edit().putBoolean("kid", kid).apply();

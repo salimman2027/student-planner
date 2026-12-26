@@ -54,7 +54,8 @@ using (var c = Open())
         CREATE TABLE IF NOT EXISTS ChatMembers(ChatId TEXT NOT NULL REFERENCES Chats(Id) ON DELETE CASCADE, UserId TEXT NOT NULL REFERENCES Users(Id) ON DELETE CASCADE, Seen INTEGER NOT NULL DEFAULT 0, PRIMARY KEY(ChatId, UserId));
         CREATE TABLE IF NOT EXISTS Msgs(Id INTEGER PRIMARY KEY AUTOINCREMENT, ChatId TEXT NOT NULL REFERENCES Chats(Id) ON DELETE CASCADE, UserId TEXT NOT NULL REFERENCES Users(Id) ON DELETE CASCADE,
             At TEXT NOT NULL, Kind TEXT NOT NULL, Body TEXT NOT NULL, Voice BLOB);
-        CREATE INDEX IF NOT EXISTS MsgsChat ON Msgs(ChatId, Id);").ExecuteNonQuery();
+        CREATE INDEX IF NOT EXISTS MsgsChat ON Msgs(ChatId, Id);
+        CREATE TABLE IF NOT EXISTS Signups(Id INTEGER PRIMARY KEY AUTOINCREMENT, Username TEXT NOT NULL UNIQUE, Name TEXT NOT NULL, Hash TEXT NOT NULL, At TEXT NOT NULL);").ExecuteNonQuery();
     // مفتاح توقيع الجلسات: عشوائي ويتعمل مرة واحدة
     Cmd(c, "INSERT OR IGNORE INTO Meta VALUES('key',$v)", ("$v", Convert.ToBase64String(RandomNumberGenerator.GetBytes(32)))).ExecuteNonQuery();
     key = Convert.FromBase64String((string)Cmd(c, "SELECT V FROM Meta WHERE K='key'").ExecuteScalar()!);
@@ -112,7 +113,7 @@ app.Use(async (x, next) =>
     if (x.Request.Path.StartsWithSegments("/api"))
     {
         x.Response.Headers.CacheControl = "no-store";
-        if (x.Request.Path != "/api/login" && x.Request.Path != "/api/setup")
+        if (x.Request.Path != "/api/login" && x.Request.Path != "/api/setup" && x.Request.Path != "/api/signup")
         {
             var me = Me(x);
             if (me is null) { await Err(401, "سجّل دخولك الأول.").ExecuteAsync(x); return; }
@@ -144,7 +145,10 @@ app.MapPost("/api/login", (HttpContext x, JsonElement b) =>
     string? id = null, hash = null, role = null; long ver = 0, active = 0;
     using (var r = Cmd(c, "SELECT Id,Hash,Role,Ver,Active FROM Users WHERE Username=$u", ("$u", u)).ExecuteReader())
         if (r.Read()) { id = r.GetString(0); hash = r.GetString(1); role = r.GetString(2); ver = r.GetInt64(3); active = r.GetInt64(4); }
-    var ok = CheckPw(p, hash ?? dummy) && id is not null;
+    var wait = id is null ? (string?)Cmd(c, "SELECT Hash FROM Signups WHERE Username=$u", ("$u", u)).ExecuteScalar() : null;
+    var ok = CheckPw(p, hash ?? wait ?? dummy);
+    if (ok && wait is not null) return Err(403, "طلبك لسه عند المدير. أول ما يوافق هتقدر تدخل.");
+    ok = ok && id is not null;
     if (!ok) { Fail(k); Fail(ip); return Err(401, "اسم المستخدم أو كلمة السر غلط."); }
     if (active == 0) return Err(403, "الحساب موقوف. كلّم المدير.");
     fails.TryRemove(k, out _);
@@ -152,6 +156,42 @@ app.MapPost("/api/login", (HttpContext x, JsonElement b) =>
     SetSession(x, id!, ver, !(b.TryGetProperty("keep", out var kp) && kp.ValueKind == JsonValueKind.False));
     return Results.Json(new { role });
 });
+// الطالب بيطلب حساب بنفسه، وما بيدخلش غير لما المدير يوافق
+app.MapPost("/api/signup", (HttpContext x, JsonElement b) =>
+{
+    var name = Regex.Replace(Str(b, "name"), @"[\s\p{C}]+", " ").Trim(); var u = Str(b, "username").Trim().ToLowerInvariant(); var p = Str(b, "password");
+    var k = "new|" + (x.Connection.RemoteIpAddress?.ToString() ?? "?");
+    if (name.Length is < 2 or > 80) return Err(400, "اكتب اسمك عشان المدير يعرفك.");
+    if (!Regex.IsMatch(u, @"^[\p{L}\p{N}._-]{3,30}\z")) return Err(400, "اسم المستخدم من 3 إلى 30 حرف أو رقم، من غير مسافات.");
+    if (!GoodPw(p)) return Err(400, "كلمة السر لازم تكون 8 حروف أو أكتر.");
+    if (Blocked(k, 20)) return Err(429, "طلبات كتير من نفس المكان. جرب بعد 10 دقايق.");
+    Fail(k);
+    using var c = Open();
+    if ((long)Cmd(c, "SELECT COUNT(*) FROM Users WHERE Role='admin'").ExecuteScalar()! == 0) return Err(403, "البرنامج لسه بيتجهز. جرب بعدين.");
+    if ((long)Cmd(c, "SELECT COUNT(*) FROM Signups").ExecuteScalar()! >= 200) return Err(429, "فيه طلبات كتير مستنية. كلّم المدير وجرب بعدين.");
+    try
+    {
+        if (Cmd(c, "INSERT INTO Signups(Username,Name,Hash,At) SELECT $u,$n,$h,$t WHERE NOT EXISTS(SELECT 1 FROM Users WHERE Username=$u)", ("$u", u), ("$n", name), ("$h", HashPw(p)), ("$t", Now())).ExecuteNonQuery() == 0) return Err(409, "اسم المستخدم ده محجوز. جرب اسم تاني.");
+    }
+    catch (SqliteException e) when (e.SqliteErrorCode == 19) { return Err(409, "اسم المستخدم ده محجوز. جرب اسم تاني."); }
+    return Results.Json(new { ok = true });
+});
+app.MapGet("/api/students/requests", () =>
+{
+    var l = new List<object>(); using var c = Open(); using var r = Cmd(c, "SELECT Id,Username,Name,At FROM Signups ORDER BY Id").ExecuteReader();
+    while (r.Read()) l.Add(new { id = r.GetInt64(0), username = r.GetString(1), name = r.GetString(2), at = r.GetString(3) });
+    return Results.Json(l);
+});
+app.MapPost("/api/students/requests/{n:long}", (long n) =>
+{
+    using var c = Open(); using var tx = c.BeginTransaction();
+    int Run(string sql, params (string, object?)[] ps) { using var q = Cmd(c, sql, ps); q.Transaction = tx; return q.ExecuteNonQuery(); }
+    try { if (Run("INSERT INTO Users(Id,Username,Name,Hash,Role,Created) SELECT $i,Username,Name,Hash,'student',$t FROM Signups WHERE Id=$n", ("$i", NewId()), ("$t", Now()), ("$n", n)) == 0) return Err(404, "الطلب ده مش موجود."); }
+    catch (SqliteException e) when (e.SqliteErrorCode == 19) { return Err(409, "فيه حساب بنفس اسم المستخدم. ارفض الطلب وخليه يختار اسم تاني."); }
+    Run("DELETE FROM Signups WHERE Id=$n", ("$n", n)); tx.Commit();
+    return Results.Json(new { ok = true });
+});
+app.MapDelete("/api/students/requests/{n:long}", (long n) => { using var c = Open(); return Cmd(c, "DELETE FROM Signups WHERE Id=$n", ("$n", n)).ExecuteNonQuery() == 0 ? Err(404, "الطلب ده مش موجود.") : Results.Json(new { ok = true }); });
 // إنشاء حساب المدير: شغالة بس طول ما مفيش مدير
 app.MapGet("/api/setup", () => { using var c = Open(); return Results.Json(new { needed = (long)Cmd(c, "SELECT COUNT(*) FROM Users WHERE Role='admin'").ExecuteScalar()! == 0 }); });
 app.MapPost("/api/setup", (HttpContext x, JsonElement b) =>
@@ -411,6 +451,12 @@ app.MapGet("/api/alerts", (HttpContext x, long? after, int? v) =>
         var top = (long)Cmd(c, "SELECT COALESCE(MAX(Id),0) FROM Msgs").ExecuteScalar()!;
         using var q = Cmd(c, "SELECT g.Id,u.Name,g.Kind,g.At FROM Msgs g JOIN ChatMembers m ON m.ChatId=g.ChatId AND m.UserId=$u JOIN Users u ON u.Id=g.UserId JOIN Users me ON me.Id=$u AND me.TalkOff=0 WHERE $a IS NOT NULL AND g.Id>$a AND g.Id>m.Seen AND g.UserId<>$u ORDER BY g.Id LIMIT 20", ("$u", Cur(x).Id), ("$a", after)).ExecuteReader();
         while (q.Read()) l.Add(new { id = q.GetInt64(0), name = q.GetString(1), kind = q.GetString(2), at = q.GetString(3) });
+        return Results.Json(new { last = top, items = l });
+    }
+    if (Cur(x).Role == "admin")
+    {
+        var top = (long)Cmd(c, "SELECT COALESCE(MAX(Id),0) FROM Signups").ExecuteScalar()!;
+        if ((v ?? 1) >= 3) { using var q = Cmd(c, "SELECT Id,Name,At FROM Signups WHERE Id>$a ORDER BY Id LIMIT 20", ("$a", after ?? 0)).ExecuteReader(); while (q.Read()) l.Add(new { id = q.GetInt64(0), name = q.GetString(1), kind = "signup", at = q.GetString(2) }); }
         return Results.Json(new { last = top, items = l });
     }
     var last = (long)Cmd(c, "SELECT COALESCE(MAX(Id),0) FROM Locs").ExecuteScalar()!;

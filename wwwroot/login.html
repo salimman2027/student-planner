@@ -32,10 +32,13 @@ form .go{margin-top:4px}.nar{max-width:420px}
 <body>
 <header><div class="w nar"><div class="gang" id="g"></div><h1>منظم الطالب</h1><p>إزيك يا نجم! يلا ندخل ونكسّر الدنيا.</p></div></header>
 <main class="w nar"><h2 id="t">تسجيل الدخول</h2><p id="h" hidden>أول مرة تفتح البرنامج: اختار اسم مستخدم وكلمة سر للمدير، واحفظهم عندك.</p><form id="f">
+<div id="nb" hidden><label for="n">اسمك بالكامل</label><input id="n" maxlength="80" autocomplete="name"></div>
 <label for="u">اسم المستخدم</label><input id="u" autocomplete="username" autocapitalize="none" required>
 <label for="p" id="pl">كلمة السر</label><div class="eye"><input id="p" type="password" autocomplete="current-password" required><button type="button" id="see" aria-label="اظهر كلمة السر" aria-pressed="false"><svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12Q7 5 12 5Q17 5 22 12Q17 19 12 19Q7 19 2 12Z"/><circle cx="12" cy="12" r="3.500"/><path id="sl" d="M4 4L20 20"/></svg></button></div>
-<label class="keep"><input id="kp" type="checkbox" checked>افتكرني على الموبايل ده</label>
+<label class="keep" id="kl"><input id="kp" type="checkbox" checked>افتكرني على الموبايل ده</label>
 <p class="warn" id="e" role="alert"></p><button class="go" id="b">دخول</button></form>
+<div id="ok" role="status" tabindex="-1" hidden><p class="big" style="font-size:20px">طلبك وصل للمدير</p><p style="margin:8px 0 14px">أول ما يوافق، ادخل باسم المستخدم <b id="ou" dir="auto"></b> وكلمة السر اللي اخترتها. احفظهم عندك.</p></div>
+<button type="button" id="sw" style="margin-top:14px;width:100%">طالب جديد؟ اعمل حساب</button>
 <p style="margin-top:20px" id="apk" hidden><a style="color:var(--link)" href="https://github.com/salimman2027/student-planner/releases/latest/download/StudentPlanner.apk">نزّل تطبيق الأندرويد</a></p>
 <p class="m" id="fg" style="margin-top:16px">نسيت كلمة السر؟ اطلب من المدير يعمل لك واحدة جديدة.</p></main>
 <script src="art.js"></script>
@@ -49,8 +52,11 @@ $("apk").hidden=!/Android/i.test(navigator.userAgent)||!!window.SPNative;$("see"
 // بنفتكر اسم المستخدم بس، وكلمة السر عمرها ما بتتحفظ هنا
 try{const n=localStorage.getItem("sp-user");if(n!==null){$("u").value=n;$("p").focus()}$("kp").checked=localStorage.getItem("sp-keep")!=="0"}catch(e){}
 let mode="login";
-api("setup").then(r=>{if(!r.needed)return;mode="setup";$("t").textContent="إنشاء حساب المدير";$("h").hidden=false;$("fg").hidden=true;$("b").textContent="إنشاء الحساب";$("u").value||="admin";$("pl").textContent="كلمة السر، 8 حروف أو أكتر";$("p").autocomplete="new-password"}).catch(x=>$("e").textContent=x.message);
+function go(m){mode=m;const s=m==="signup";$("t").textContent=s?"حساب طالب جديد":"تسجيل الدخول";$("nb").hidden=!s;$("n").required=s;$("kl").hidden=s;$("fg").hidden=s;$("f").hidden=false;$("ok").hidden=true;$("e").textContent="";$("p").value="";$("b").textContent=s?"ابعت الطلب للمدير":"دخول";$("pl").textContent=s?"كلمة السر، 8 حروف أو أكتر":"كلمة السر";$("p").autocomplete=s?"new-password":"current-password";$("sw").textContent=s?"عندي حساب، دخول":"طالب جديد؟ اعمل حساب"}
+$("sw").onclick=()=>{const s=mode==="login";go(s?"signup":"login");if(s){$("u").value="";$("n").focus()}else $("p").focus()};
+api("setup").then(r=>{if(!r.needed)return;mode="setup";$("sw").hidden=true;$("t").textContent="إنشاء حساب المدير";$("h").hidden=false;$("fg").hidden=true;$("b").textContent="إنشاء الحساب";$("u").value||="admin";$("pl").textContent="كلمة السر، 8 حروف أو أكتر";$("p").autocomplete="new-password"}).catch(x=>$("e").textContent=x.message);
 $("f").onsubmit=async e=>{e.preventDefault();$("e").textContent="";const b=e.submitter||$("f").querySelector("button");b.disabled=true;
+  if(mode==="signup"){try{await api("signup","POST",{name:$("n").value,username:$("u").value,password:$("p").value});const u=$("u").value.trim().toLowerCase();try{localStorage.setItem("sp-user",u)}catch(x){}go("login");$("t").textContent="تمام كده!";$("f").hidden=true;$("ok").hidden=false;$("ou").textContent=u;$("u").value=u;mode="sent";$("sw").textContent="رجوع لصفحة الدخول";$("ok").focus()}catch(x){$("e").textContent=x.message}b.disabled=false;return}
   try{const r=await api(mode,"POST",{username:$("u").value,password:$("p").value,keep:$("kp").checked});try{$("kp").checked?localStorage.setItem("sp-user",$("u").value.trim()):localStorage.removeItem("sp-user");localStorage.setItem("sp-keep",$("kp").checked?"1":"0")}catch(e){}location.replace(({admin:"admin.html",parent:"parent.html"})[r.role]||"./")}catch(x){$("e").textContent=x.message}b.disabled=false};
 }
 </script>

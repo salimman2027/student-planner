@@ -32,11 +32,11 @@ form .go{margin-top:4px}.nar{max-width:420px}
 dialog{width:min(460px,calc(100% - 24px));max-height:92dvh;overflow:auto;border:0;border-radius:16px;background:var(--bg);color:var(--ink);padding:18px}dialog::backdrop{background:#0009}
 .act{display:flex;gap:8px;flex-wrap:wrap;margin-top:14px}.del{color:var(--bad);margin-inline-start:auto}.pw{display:flex;gap:8px}.pw input{direction:ltr;text-align:start}.pw button{flex:none}
 .card{background:#ffd23f;color:#151b33;border-radius:12px;padding:14px 16px;margin:14px 0}.card dd{margin:0 0 8px;font-size:20px;font-weight:600;direction:ltr;text-align:right;overflow-wrap:anywhere}.card dt{font-size:14px}.card dl{margin:0}
-.ck{display:flex;align-items:center;gap:10px;font-weight:400}.ck input{width:22px;min-height:22px}</style>
+#rq{border:2px solid var(--main);border-radius:12px;padding:14px 16px;margin-bottom:16px}.st .act{margin:0;flex:none}.st .no{color:var(--bad)}#rl .st:last-child{border:0;padding-bottom:0}@media(max-width:480px){#rl .st{flex-wrap:wrap}#rl .act{width:100%}#rl .act button{flex:1}}.ck{display:flex;align-items:center;gap:10px;font-weight:400}.ck input{width:22px;min-height:22px}</style>
 </head>
 <body>
 <header><div class="w"><div class="row"><h1>الحسابات</h1><a href="account.html">حسابي</a></div></div></header>
-<main class="w"><div class="tabs"><button data-k="students">الطلبة</button><button data-k="parents">أولياء الأمور</button></div><div class="row"><h2 id="c">الطلبة</h2><button class="go" id="new">إضافة طالب</button></div>
+<main class="w"><section id="rq" hidden><h2 id="rc"></h2><p class="m">وافق على اللي تعرفهم بس. بعد الموافقة الطالب يدخل على طول.</p><div id="rl"></div></section><p class="warn" id="rm" role="status"></p><div id="nt" class="row" style="margin-bottom:16px" hidden></div><div class="tabs"><button data-k="students">الطلبة</button><button data-k="parents">أولياء الأمور</button></div><div class="row"><h2 id="c">الطلبة</h2><button class="go" id="new">إضافة طالب</button></div>
 <label for="q">بحث</label><input id="q" type="search" placeholder="الاسم أو اسم المستخدم"><p class="warn" id="m" role="status"></p><div id="l"></div>
 <details id="sm" style="margin-top:28px"><summary style="min-height:44px;font-weight:600;cursor:pointer">إعدادات إيميل ملخص بكرة</summary><p class="m" id="ss"></p><form id="sf"><label for="sh">سيرفر الإيميل (SMTP)</label><input id="sh" dir="ltr" placeholder="smtp.gmail.com" required><label for="sp">البورت</label><select id="sp"><option>587</option><option>465</option></select><label for="su">الإيميل اللي هيبعت</label><input id="su" dir="ltr" type="email" autocomplete="off" required><label for="sk">كلمة سر الإيميل</label><input id="sk" type="password" autocomplete="new-password"><label for="st1">ابعت تجربة على</label><input id="st1" dir="ltr" type="email" required><p class="warn" id="se" role="alert"></p><button class="go">جرّب واحفظ</button><p class="m" style="margin-top:10px">لو Gmail: السيرفر smtp.gmail.com والبورت 587، وكلمة السر تكون App Password مش كلمة سر حسابك.</p></form></details></main>
 <dialog id="d"><form id="f"><h2 id="t"></h2>
@@ -74,6 +74,16 @@ $("del").onclick=async()=>{if($("del").textContent==="حذف"){$("del").textCont
 $("sm").ontoggle=async()=>{if(!$("sm").open)return;try{const s=await api("parents/smtp");$("ss").textContent=s.ready?"الإيميل شغال. سيب كلمة السر فاضية لو مش هتتغير.":"لسه ما اتظبطش، فملخص بكرة مش بيتبعت إيميل.";$("sh").value=s.host;$("sp").value=s.port;$("su").value=s.user}catch(x){$("se").textContent=x.message}};
 $("sf").onsubmit=async e=>{e.preventDefault();const b=$("sf").querySelector("button");b.disabled=true;$("se").textContent="بنجرّب…";try{await api("parents/smtp","POST",{host:$("sh").value,port:+$("sp").value,user:$("su").value,pass:$("sk").value,test:$("st1").value});$("sk").value="";$("se").textContent="اتبعتت التجربة واتحفظ. بص في الإيميل.";$("se").className="warn ok"}catch(x){$("se").textContent=x.message;$("se").className="warn"}b.disabled=false};
 document.querySelectorAll("[data-k]").forEach(b=>b.onclick=()=>{K=b.dataset.k;L=[];$("q").value="";draw();load()});
+// طلبات الطلبة الجداد
+let RS="";
+async function reqs(force){if(document.hidden&&!force)return;try{const R=await api("students/requests"),s=JSON.stringify(R);if(s===RS&&!force)return;RS=s;$("rq").hidden=!R.length;$("rc").textContent=`طلبات جديدة (${R.length})`;document.title=(R.length?`(${R.length}) `:"")+"حسابات الطلبة";
+  $("rl").replaceChildren(...R.map(q=>{const r=el("div",null,"row st"),i=el("div"),a=el("div",null,"act"),y=el("button","موافق","go"),n=el("button","رفض","no");i.append(el("b",q.name),el("span",q.username+"، بعت الطلب "+new Date(q.at).toLocaleString("ar-EG-u-nu-latn",{day:"numeric",month:"long",hour:"numeric",minute:"2-digit"}),"m"));
+    const run=async(m,t)=>{y.disabled=n.disabled=true;try{await api("students/requests/"+q.id,m);$("rm").textContent=t;$("rm").className="warn ok";if(m==="POST")load()}catch(x){$("rm").textContent=x.message;$("rm").className="warn"}reqs(true)};
+    y.onclick=()=>run("POST",`${q.name} يقدر يدخل دلوقتي.`);n.onclick=()=>{if(n.textContent==="رفض")n.textContent="أكّد الرفض";else run("DELETE",`طلب ${q.name} اترفض.`)};a.append(y,n);r.append(i,a);return r}))}catch(x){}}
+reqs();setInterval(reqs,20000);document.addEventListener("visibilitychange",()=>reqs());
+function notif(){const a=window.SPNative,w=$("nt");if(!a)return;w.hidden=false;if(!a.watchAdmin){w.replaceChildren(el("p","عايز إشعار لما طالب يطلب حساب؟ نزّل آخر نسخة من التطبيق.","m"));const l=el("a","نزّل النسخة الجديدة");l.href="https://github.com/salimman2027/student-planner/releases/latest/download/StudentPlanner.apk";l.style.color="var(--link)";w.append(l);return}
+  const on=a.watching(),b=el("button",on?"اقفل الإشعارات":"شغّل الإشعارات",on?"":"go");b.onclick=()=>a.watchAdmin(!on);w.replaceChildren(el("p",on?"إشعارات طلبات الحسابات شغالة.":"يوصلك إشعار لما طالب يطلب حساب."),b)}
+window.nativeChanged=(f=>()=>{f?.();notif()})(window.nativeChanged);notif();
 load();
 }
 </script>
