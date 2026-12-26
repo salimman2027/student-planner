@@ -6,11 +6,16 @@ const KINDS={
  gamer:["الجيمر","الجيمر","#ec4899"],astro:["رائد الفضاء","رائدة الفضاء","#3b82f6"],genius:["العبقري","العبقرية","#facc15"],artist:["الفنان","الفنانة","#f43f5e"],
  tiger:["النمر","النمر","#ff8a2b"],lion:["الأسد","الأسد","#facc15"],panda:["الباندا","الباندا","#22c55e"],dino:["الديناصور","الديناصور","#14b8c4"],robot:["الروبوت","الروبوت","#3b82f6"],cat:["القط","القطة","#f43f5e"],bunny:["الأرنوب","الأرنوبة","#ec4899"],unicorn:["اليونيكورن","اليونيكورن","#8b5cf6"],
  singer:["المغني","المغنية","#ec4899"],ninja:["النينجا","النينجا","#3b82f6"],diver:["الغواص","الغواصة","#14b8c4"],prince:["الأمير","الأميرة","#8b5cf6"],style:["نجم الموضة","نجمة الموضة","#f43f5e"],fly:["الفراشة","الفراشة","#22c55e"],chef:["الشيف","الشيف","#ff8a2b"],doctor:["الدكتور","الدكتورة","#14b8c4"]};
+// صور الشخصيات الواقعية: الملف في av/ والنوع b ولد، g بنت، ومن غير نوع للاتنين
+const PHOTO={r_hero:["hero","b","البطل الخارق"],r_driver:["driver","b","سواق السباقات"],r_basket:["basket","b","نجم السلة"],r_gamer:["gamer","b","الجيمر"],
+ g_hero:["hero-g","g","البطلة الخارقة"],g_driver:["driver-g","g","سواقة السباقات"],g_basket:["basket-g","g","نجمة السلة"],g_gamer:["gamer-g","g","الجيمر"]};
+const photo=k=>`<svg viewBox="0 0 200 204" class="av" role="img" aria-label="${PHOTO[k][2]}"><clipPath id="c-${k}"><rect x="4" y="6" width="192" height="192" rx="44"/></clipPath><image href="av/${PHOTO[k][0]}.webp" x="4" y="6" width="192" height="192" clip-path="url(#c-${k})"/><rect x="4" y="6" width="192" height="192" rx="44" fill="none" stroke="${INK}" stroke-width="6"/></svg>`;
 const PETS=["tiger","lion","panda","dino","robot","cat","bunny","unicorn"];
 const HAIR={b:[["short","قصير"],["curly","كيرلي"],["spiky","سبايكي"]],g:[["long","طويل"],["pony","ديل حصان"],["hijab","حجاب"]]};
 const starPath=(x,y,r)=>{let p="";for(let i=0;i<10;i++){const a=-Math.PI/2+i*Math.PI/5,q=i%2?r*.48:r;p+=(i?"L":"M")+(x+q*Math.cos(a)).toFixed(1)+" "+(y+q*Math.sin(a)).toFixed(1)}return p+"Z"};
 const S=`stroke="${INK}" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"`;
 function avatar(a={},mood="happy"){
+  if(Object.hasOwn(PHOTO,a.k))return photo(a.k);
   const k=KINDS[a.k]?a.k:"hero",g=a.g==="g"?"g":"b",h=HAIR[g].some(x=>x[0]===a.h)?a.h:HAIR[g][0][0],sk=SKIN[a.s]||SKIN[0],hc=g==="g"?"#5b2c1a":"#2c2140",hj="#ff8fb8";
   const BODY="M34 204Q34 146 84 140L116 140Q166 146 166 204Z",body=c=>`<path d="${BODY}" fill="${c}" ${S}/>`;
   let back="",suit="",prop="",top="";
@@ -86,4 +91,4 @@ const PIC={phone:"M6 1H18V23H6ZM8 4V18H16V4ZM11 19.500V21H13V19.500Z",lock:"M7 1
 const pic=(n,c="currentColor")=>`<svg viewBox="0 0 24 24" class="pic" aria-hidden="true"><path d="${PIC[n]||PIC.gift}" fill="${c}" fill-rule="evenodd"/></svg>`;
 const medal=(t,n)=>{const[c,d]=TIER[t];return`<svg viewBox="0 0 80 100" class="medal" aria-hidden="true"><path d="M20 2H36L46 38L32 44Z" fill="${t?"#ff5a5f":"#cfd6e6"}"/><path d="M60 2H44L34 38L48 44Z" fill="${t?"#3b82f6":"#b9c2d6"}"/><circle cx="40" cy="66" r="30" fill="${c}" stroke="${d}" stroke-width="4"/><circle cx="40" cy="66" r="22" fill="none" stroke="${d}" stroke-width="2" stroke-dasharray="3 4"/><g transform="translate(24 50) scale(1.330)"><path d="${PIC[n]}" fill="${d}" fill-rule="evenodd"/></g></svg>`};
 const eagle=()=>`<svg viewBox="0 0 120 110" class="eagle" aria-hidden="true"><g ${S}><path d="M34 50Q8 34 4 58Q14 58 12 68Q22 66 22 76Q32 74 38 84Z" fill="#c98a1b"/><path d="M86 50Q112 34 116 58Q106 58 108 68Q98 66 98 76Q88 74 82 84Z" fill="#c98a1b"/><path d="M34 60Q34 14 60 14Q86 14 86 60Q86 98 60 98Q34 98 34 60Z" fill="#f2b632"/><path d="M44 66Q60 56 76 66Q76 92 60 92Q44 92 44 66Z" fill="#fff3cf"/><path d="M48 98V106M56 98V106M64 98V106M72 98V106" fill="none"/><path d="M52 46L68 46L60 60Z" fill="#ff7a1a"/></g><circle cx="48" cy="38" r="9" fill="#fff" ${S}/><circle cx="72" cy="38" r="9" fill="#fff" ${S}/><circle cx="50" cy="39" r="4" fill="${INK}"/><circle cx="70" cy="39" r="4" fill="${INK}"/><path d="${starPath(60,78,9)}" fill="#ff5a5f"/></svg>`;
-return{PETS,eagle,avatar,star,medal,pic,KINDS,HAIR,SKIN,PIC}})();
+return{PHOTO,PETS,eagle,avatar,star,medal,pic,KINDS,HAIR,SKIN,PIC}})();

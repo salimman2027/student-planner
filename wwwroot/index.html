@@ -25,7 +25,7 @@ header{background:#58ccff;color:var(--d);border-bottom:4px solid var(--d);positi
 header::after{content:"";position:absolute;inset:auto -10% -46px;height:90px;border-radius:50% 50% 0 0;background:#4fd67d;border:4px solid var(--d)}header.night::after{background:#24a06a}
 header .w{position:relative;z-index:1}.sun{position:absolute;top:-34px;inset-inline-end:-30px;width:112px;height:112px;border-radius:50%;background:#ffd23f;border:4px solid var(--d)}.night .sun{background:#f2f4ff}
 .bar1{display:flex;gap:8px;align-items:center;padding-top:12px}.pill{background:#fff;border:3px solid var(--d);border-radius:14px;padding:2px 10px;font-weight:600;font-size:15px;color:var(--d);text-decoration:none;min-height:0}
-.hi{display:flex;align-items:flex-end;gap:10px;padding-top:8px}.hi button{background:none;border:0;padding:0;flex:none;width:132px}.hi .av{width:132px;display:block;animation:hop 2.6s ease-in-out infinite}@keyframes hop{50%{transform:translateY(-5px)}}
+.hi{display:flex;align-items:flex-end;gap:10px;padding-top:8px}.hi button{background:none;border:0;padding:0;flex:none;width:132px}.hi .av{width:132px;display:block;margin-bottom:6px;animation:hop 2.6s ease-in-out infinite}@keyframes hop{50%{transform:translateY(-5px)}}
 .say{background:#fff;color:var(--d);border:3px solid var(--d);border-radius:18px;border-end-start-radius:2px;padding:10px 14px;margin-bottom:34px;flex:1;font-weight:600;line-height:1.5}
 #st{font-size:14px;color:var(--mute);padding-top:10px}#st:empty{display:none}#st.bad{color:var(--bad);font-weight:600}main{padding-top:16px!important}
 nav{position:fixed;inset:auto 0 0;z-index:5;background:var(--bg);border-top:4px solid var(--line);padding:5px 4px calc(5px + env(safe-area-inset-bottom))}
@@ -240,10 +240,10 @@ function open(k,id,pre){const f=F[k],o=id&&D[f.c][id]?D[f.c][id]:null,v=o||f.d(p
   dl.showModal()}
 function chooser(){const dl=$("dlg"),a={g:"b",k:"hero",h:"short",s:0,...AV()};
   const r=()=>{const sc=$("pk")?.scrollTop||0;dl.innerHTML=`<h2>${D.profile.me?"غيّر شخصيتك":`أهلًا يا ${esc(first())}! اختار شخصيتك`}</h2><div class="seg"><button data-g="b" aria-pressed="${a.g==="b"}">ولد</button><button data-g="g" aria-pressed="${a.g==="g"}">بنت</button></div>
-  <div class="pickav" id="pk">${Object.entries(ART.KINDS).map(([k,n])=>`<button data-k="${k}" aria-pressed="${a.k===k}" style="--k:${n[2]}55">${ART.avatar({...a,k},a.k===k?"wow":"happy")}${n[a.g==="g"?1:0]}</button>`).join("")}</div>
-  ${ART.PETS.includes(a.k)?"":`<div class="lab">الشعر</div><div class="seg">${ART.HAIR[a.g].map(([k,n])=>`<button data-h="${k}" aria-pressed="${a.h===k}">${n}</button>`).join("")}</div><div class="lab">لون البشرة</div><div class="seg">${ART.SKIN.map((c,i)=>`<button data-s="${i}" aria-pressed="${a.s===i}" aria-label="لون ${i+1}" style="background:${c};${a.s===i?"outline:4px solid #ff7a1a":""}"></button>`).join("")}</div>`}
+  <div class="pickav" id="pk">${[...Object.entries(ART.PHOTO).filter(([,p])=>!p[1]||p[1]===a.g).map(([k,p])=>[k,[p[2],p[2],"#ffd23f"]]),...Object.entries(ART.KINDS)].map(([k,n])=>`<button data-k="${k}" aria-pressed="${a.k===k}" style="--k:${n[2]}55">${ART.avatar({...a,k},a.k===k?"wow":"happy")}${n[a.g==="g"?1:0]}</button>`).join("")}</div>
+  ${ART.PETS.includes(a.k)||ART.PHOTO[a.k]?"":`<div class="lab">الشعر</div><div class="seg">${ART.HAIR[a.g].map(([k,n])=>`<button data-h="${k}" aria-pressed="${a.h===k}">${n}</button>`).join("")}</div><div class="lab">لون البشرة</div><div class="seg">${ART.SKIN.map((c,i)=>`<button data-s="${i}" aria-pressed="${a.s===i}" aria-label="لون ${i+1}" style="background:${c};${a.s===i?"outline:4px solid #ff7a1a":""}"></button>`).join("")}</div>`}
   <div class="act"><button class="go" data-ok1>هو ده!</button><button data-close>بعدين</button></div>`;$("pk").scrollTop=sc};r();
-  dl.onclick=e=>{const b=e.target.closest("button"),x=b?.dataset;if(!b||x.close!=null)return;if(x.g){a.g=x.g;a.h=ART.HAIR[x.g][0][0];r()}if(x.k){a.k=x.k;r()}if(x.h){a.h=x.h;r()}if(x.s){a.s=+x.s;r()}if(x.ok1!=null){write("profile","me",{...a});dl.close();toast("شكلك جامد!");confetti()}};
+  dl.onclick=e=>{const b=e.target.closest("button"),x=b?.dataset;if(!b||x.close!=null)return;if(x.g){a.g=x.g;const p=ART.PHOTO[a.k];if(p&&p[1]&&p[1]!==a.g)a.k="hero";a.h=ART.HAIR[x.g][0][0];r()}if(x.k){a.k=x.k;r()}if(x.h){a.h=x.h;r()}if(x.s){a.s=+x.s;r()}if(x.ok1!=null){write("profile","me",{...a});dl.close();toast("شكلك جامد!");confetti()}};
   dl.addEventListener("close",()=>dl.onclick=null,{once:true});dl.showModal()}
 
 /* المكان والطمأنة */
