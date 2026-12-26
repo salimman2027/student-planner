@@ -6,11 +6,11 @@ using System.Text.RegularExpressions;
 using Microsoft.Data.Sqlite;
 
 var builder = WebApplication.CreateBuilder(args);
-builder.WebHost.ConfigureKestrel(o => o.Limits.MaxRequestBodySize = 64 * 1024);
+builder.WebHost.ConfigureKestrel(o => o.Limits.MaxRequestBodySize = 160 * 1024);
 var app = builder.Build();
 
 const string Cookie = "sp_session";
-string[] cols = ["slots", "done", "exams", "rewards", "claims", "profile", "money", "friends"];
+string[] cols = ["slots", "done", "exams", "rewards", "claims", "profile", "money", "friends", "upcoming", "vault"];
 string[] kinds = ["track", "out", "home", "ok", "sos"];
 var dir = builder.Configuration["DataDir"] ?? Path.Combine(app.Environment.ContentRootPath, "App_Data");
 Directory.CreateDirectory(dir);
@@ -37,6 +37,11 @@ using (var c = Open())
         CREATE TABLE IF NOT EXISTS Locs(Id INTEGER PRIMARY KEY AUTOINCREMENT, UserId TEXT NOT NULL REFERENCES Users(Id) ON DELETE CASCADE, At TEXT NOT NULL,
             Kind TEXT NOT NULL, Lat REAL, Lng REAL, Acc REAL, SeenBy TEXT);
         CREATE INDEX IF NOT EXISTS LocsUser ON Locs(UserId, Id);
+        CREATE TABLE IF NOT EXISTS Notes(Id INTEGER PRIMARY KEY AUTOINCREMENT, StudentId TEXT NOT NULL REFERENCES Users(Id) ON DELETE CASCADE, ParentId TEXT NOT NULL REFERENCES Users(Id) ON DELETE CASCADE,
+            At TEXT NOT NULL, Text TEXT NOT NULL, Stars INTEGER NOT NULL);
+        CREATE TABLE IF NOT EXISTS Decisions(StudentId TEXT NOT NULL REFERENCES Users(Id) ON DELETE CASCADE, Ref TEXT NOT NULL, Ok INTEGER NOT NULL, ByName TEXT NOT NULL, PRIMARY KEY(StudentId, Ref));
+        CREATE TABLE IF NOT EXISTS Teams(Code TEXT PRIMARY KEY, Name TEXT NOT NULL);
+        CREATE TABLE IF NOT EXISTS Members(UserId TEXT PRIMARY KEY REFERENCES Users(Id) ON DELETE CASCADE, Code TEXT NOT NULL REFERENCES Teams(Code) ON DELETE CASCADE);
         CREATE TABLE IF NOT EXISTS Meta(K TEXT PRIMARY KEY, V TEXT NOT NULL);").ExecuteNonQuery();
     // مفتاح توقيع الجلسات: عشوائي ويتعمل مرة واحدة
     Cmd(c, "INSERT OR IGNORE INTO Meta VALUES('key',$v)", ("$v", Convert.ToBase64String(RandomNumberGenerator.GetBytes(32)))).ExecuteNonQuery();
@@ -99,8 +104,8 @@ app.Use(async (x, next) =>
             var me = Me(x);
             if (me is null) { await Err(401, "سجّل دخولك الأول.").ExecuteAsync(x); return; }
             var need = x.Request.Path.StartsWithSegments("/api/students") || x.Request.Path.StartsWithSegments("/api/parents") ? "admin"
-                : x.Request.Path.StartsWithSegments("/api/children") ? "parent"
-                : x.Request.Path.StartsWithSegments("/api/data") || x.Request.Path.StartsWithSegments("/api/loc") || x.Request.Path.StartsWithSegments("/api/family") ? "student" : null;
+                : x.Request.Path.StartsWithSegments("/api/children") || x.Request.Path.StartsWithSegments("/api/alerts") ? "parent"
+                : x.Request.Path.StartsWithSegments("/api/data") || x.Request.Path.StartsWithSegments("/api/loc") || x.Request.Path.StartsWithSegments("/api/family") || x.Request.Path.StartsWithSegments("/api/team") ? "student" : null;
             if (need is not null && me.Role != need) { await Err(403, "الصفحة دي مش لحسابك.").ExecuteAsync(x); return; }
             x.Items["me"] = me;
         }
@@ -153,8 +158,24 @@ app.MapPost("/api/password", (HttpContext x, JsonElement b) =>
     if (!GoodPw(Str(b, "password"))) return Err(400, "كلمة السر الجديدة لازم تكون 8 حروف أو أكتر.");
     using var c = Open();
     if (!CheckPw(Str(b, "old"), (string)Cmd(c, "SELECT Hash FROM Users WHERE Id=$i", ("$i", m.Id)).ExecuteScalar()!)) { Fail(k); return Err(400, "كلمة السر الحالية غلط."); }
-    var ver = (long)Cmd(c, "UPDATE Users SET Hash=$h, Ver=Ver+1 WHERE Id=$i RETURNING Ver", ("$h", HashPw(Str(b, "password"))), ("$i", m.Id)).ExecuteScalar()!;
+    // مفتاح الخزنة بيتغير مع كلمة السر في نفس العملية، عشان الباسوردات المحفوظة ما تضيعش
+    var hasVault = (long)Cmd(c, "SELECT COUNT(*) FROM Docs WHERE UserId=$i AND Col='profile' AND Id='vault'", ("$i", m.Id)).ExecuteScalar()! > 0;
+    var vault = b.TryGetProperty("vault", out var vk) && vk.ValueKind == JsonValueKind.Object && vk.GetRawText().Length < 2000 ? vk.GetRawText() : null;
+    if (hasVault && vault is null && !(b.TryGetProperty("keepVault", out var kv) && kv.ValueKind == JsonValueKind.True)) return Err(400, "حدّث الصفحة وجرب تاني، عشان الباسوردات المحفوظة ما تتقفلش.");
+    using var tx = c.BeginTransaction();
+    using var up = Cmd(c, "UPDATE Users SET Hash=$h, Ver=Ver+1 WHERE Id=$i RETURNING Ver", ("$h", HashPw(Str(b, "password"))), ("$i", m.Id)); up.Transaction = tx;
+    var ver = (long)up.ExecuteScalar()!;
+    if (hasVault && vault is not null) { using var uv = Cmd(c, "UPDATE Docs SET Data=$d WHERE UserId=$i AND Col='profile' AND Id='vault'", ("$d", vault), ("$i", m.Id)); uv.Transaction = tx; uv.ExecuteNonQuery(); }
+    tx.Commit();
     SetSession(x, m.Id, ver);
+    return Results.Json(new { ok = true });
+});
+
+app.MapPost("/api/verify", (HttpContext x, JsonElement b) =>
+{
+    var k = "pw|" + Cur(x).Id; if (Blocked(k, 8)) return Err(429, "محاولات كتير غلط. جرب بعد 10 دقايق.");
+    using var c = Open();
+    if (!CheckPw(Str(b, "password"), (string)Cmd(c, "SELECT Hash FROM Users WHERE Id=$i", ("$i", Cur(x).Id)).ExecuteScalar()!)) { Fail(k); return Err(400, "باسورد الدخول غلط."); }
     return Results.Json(new { ok = true });
 });
 
@@ -225,7 +246,10 @@ app.MapGet("/api/family", (HttpContext x) =>
     var l = new List<string>(); using var c = Open();
     using (var r = Cmd(c, "SELECT u.Name FROM Links l JOIN Users u ON u.Id=l.ParentId AND u.Active=1 WHERE l.StudentId=$s ORDER BY u.Name", ("$s", Cur(x).Id)).ExecuteReader()) while (r.Read()) l.Add(r.GetString(0));
     var seen = Cmd(c, "SELECT SeenBy FROM Locs WHERE UserId=$s AND Kind='sos' ORDER BY Id DESC LIMIT 1", ("$s", Cur(x).Id)).ExecuteScalar() as string;
-    return Results.Json(new { parents = l, sosSeen = seen });
+    var cheers = new List<object>(); var decisions = new Dictionary<string, object>();
+    using (var r = Cmd(c, "SELECT n.Id,u.Name,n.Text,n.Stars,n.At FROM Notes n JOIN Users u ON u.Id=n.ParentId WHERE n.StudentId=$s ORDER BY n.Id DESC", ("$s", Cur(x).Id)).ExecuteReader()) while (r.Read()) cheers.Add(new { id = r.GetInt64(0), from = r.GetString(1), text = r.GetString(2), stars = r.GetInt64(3), at = r.GetString(4) });
+    using (var r = Cmd(c, "SELECT Ref,Ok,ByName FROM Decisions WHERE StudentId=$s", ("$s", Cur(x).Id)).ExecuteReader()) while (r.Read()) decisions[r.GetString(0)] = new { ok = r.GetInt64(1) == 1, by = r.GetString(2) };
+    return Results.Json(new { parents = l, sosSeen = seen, cheers, decisions });
 });
 // ولي الأمر: أولاده المربوطين بحسابه بس
 app.MapGet("/api/children", (HttpContext x) =>
@@ -239,7 +263,10 @@ app.MapGet("/api/children", (HttpContext x) =>
             while (r.Read()) locs.Add(new { id = r.GetInt64(0), at = r.GetString(1), kind = r.GetString(2), lat = r.IsDBNull(3) ? (double?)null : r.GetDouble(3), lng = r.IsDBNull(4) ? (double?)null : r.GetDouble(4), acc = r.IsDBNull(5) ? (double?)null : r.GetDouble(5), seenBy = r.IsDBNull(6) ? null : r.GetString(6) });
         using (var r = Cmd(c, "SELECT Col,Data FROM Docs WHERE UserId=$s AND (Col='friends' OR (Col='profile' AND Id='me'))", ("$s", k.id)).ExecuteReader())
             while (r.Read()) { var d = JsonSerializer.Deserialize<JsonElement>(r.GetString(1)); if (r.GetString(0) == "friends") friends.Add(d); else av = d; }
-        l.Add(new { k.id, k.name, avatar = av, locs, friends });
+        var claims = new List<object>();
+        using (var r = Cmd(c, "SELECT Id,Data FROM Docs WHERE UserId=$s AND Col='claims' AND Id NOT IN (SELECT Ref FROM Decisions WHERE StudentId=$s) LIMIT 30", ("$s", k.id)).ExecuteReader())
+            while (r.Read()) claims.Add(new { id = r.GetString(0), data = JsonSerializer.Deserialize<JsonElement>(r.GetString(1)) });
+        l.Add(new { k.id, k.name, avatar = av, locs, friends, claims });
     }
     return Results.Json(l);
 });
@@ -249,6 +276,78 @@ app.MapPost("/api/children/{id}/seen", (HttpContext x, string id) =>
     Cmd(c, "UPDATE Locs SET SeenBy=$n WHERE UserId=$s AND Kind='sos' AND SeenBy IS NULL AND EXISTS(SELECT 1 FROM Links WHERE ParentId=$p AND StudentId=$s)", ("$n", Cur(x).Name), ("$s", id), ("$p", Cur(x).Id)).ExecuteNonQuery();
     return Results.Json(new { ok = true });
 });
+
+bool Mine(SqliteConnection c, HttpContext x, string id) => (long)Cmd(c, "SELECT COUNT(*) FROM Links WHERE ParentId=$p AND StudentId=$s", ("$p", Cur(x).Id), ("$s", id)).ExecuteScalar()! > 0;
+// موافقة ولي الأمر على الجايزة
+app.MapPost("/api/children/{id}/claim", (HttpContext x, string id, JsonElement b) =>
+{
+    using var c = Open(); var ok = b.TryGetProperty("ok", out var o) && o.ValueKind == JsonValueKind.True;
+    if (!Mine(c, x, id) || (long)Cmd(c, "SELECT COUNT(*) FROM Docs WHERE UserId=$s AND Col='claims' AND Id=$r", ("$s", id), ("$r", Str(b, "ref"))).ExecuteScalar()! == 0) return Err(404, "الجايزة دي مش موجودة.");
+    Cmd(c, "INSERT OR IGNORE INTO Decisions VALUES($s,$r,$o,$n)", ("$s", id), ("$r", Str(b, "ref")), ("$o", ok ? 1 : 0), ("$n", Cur(x).Name)).ExecuteNonQuery();
+    return Results.Json(new { ok = true });
+});
+// رسالة تشجيع ومعاها نجوم، بحد أقصى 50 نجمة في اليوم لكل طالب
+app.MapPost("/api/children/{id}/cheer", (HttpContext x, string id, JsonElement b) =>
+{
+    var t = Str(b, "text").Trim(); var stars = b.TryGetProperty("stars", out var v) && v.ValueKind == JsonValueKind.Number && v.TryGetInt32(out var n) ? n : -1;
+    if (t.Length is 0 or > 200) return Err(400, "اكتب رسالة لحد 200 حرف.");
+    if (stars is not (0 or 5 or 10 or 20)) return Err(400, "عدد النجوم مش مظبوط.");
+    using var c = Open(); if (!Mine(c, x, id)) return Err(404, "الحساب ده مش موجود.");
+    var day = DateTime.UtcNow.AddHours(-24).ToString("yyyy-MM-ddTHH:mm:ssZ");
+    using var q = Cmd(c, "SELECT COALESCE(SUM(Stars),0),COUNT(*) FROM Notes WHERE StudentId=$s AND At>$t", ("$s", id), ("$t", day)).ExecuteReader(); q.Read();
+    if (q.GetInt64(0) + stars > 50) return Err(400, "الحد 50 نجمة في اليوم، عشان النجوم تفضل ليها قيمة. ابعت الرسالة من غير نجوم.");
+    if (q.GetInt64(1) >= 30) return Err(429, "كفاية رسايل النهارده.");
+    Cmd(c, "INSERT INTO Notes(StudentId,ParentId,At,Text,Stars) VALUES($s,$p,$t,$x,$n)", ("$s", id), ("$p", Cur(x).Id), ("$t", Now()), ("$x", t), ("$n", stars)).ExecuteNonQuery();
+    return Results.Json(new { ok = true });
+});
+app.MapGet("/api/children/{id}/report", (HttpContext x, string id) =>
+{
+    using var c = Open(); if (!Mine(c, x, id)) return Err(404, "الحساب ده مش موجود.");
+    var d = new Dictionary<string, Dictionary<string, JsonElement>> { ["exams"] = [], ["done"] = [], ["upcoming"] = [] };
+    using var r = Cmd(c, "SELECT Col,Id,Data FROM Docs WHERE UserId=$s AND (Col IN ('exams','upcoming') OR (Col='done' AND Id>=$f))", ("$s", id), ("$f", DateTime.UtcNow.AddDays(-65).ToString("yyyy-MM-dd"))).ExecuteReader();
+    while (r.Read()) d[r.GetString(0)][r.GetString(1)] = JsonSerializer.Deserialize<JsonElement>(r.GetString(2));
+    return Results.Json(d);
+});
+// التطبيق بيسأل هنا عن أي جديد عشان يطلّع إشعار لولي الأمر
+app.MapGet("/api/alerts", (HttpContext x, long? after) =>
+{
+    using var c = Open(); var l = new List<object>();
+    var last = (long)Cmd(c, "SELECT COALESCE(MAX(Id),0) FROM Locs").ExecuteScalar()!;
+    using var r = Cmd(c, "SELECT o.Id,u.Name,o.Kind,o.At FROM Locs o JOIN Links k ON k.StudentId=o.UserId AND k.ParentId=$p JOIN Users u ON u.Id=o.UserId WHERE o.Kind<>'track' AND (($a IS NOT NULL AND o.Id>$a) OR ($a IS NULL AND o.Kind='sos' AND o.SeenBy IS NULL AND o.At>$t)) ORDER BY o.Id LIMIT 20",
+        ("$p", Cur(x).Id), ("$a", after), ("$t", DateTime.UtcNow.AddHours(-2).ToString("yyyy-MM-ddTHH:mm:ssZ"))).ExecuteReader();
+    while (r.Read()) l.Add(new { id = r.GetInt64(0), name = r.GetString(1), kind = r.GetString(2), at = r.GetString(3) });
+    return Results.Json(new { last, items = l });
+});
+// فريق الصحاب: بيظهر الاسم الأول والشخصية ونجوم الأسبوع بس
+app.MapGet("/api/team", (HttpContext x) =>
+{
+    using var c = Open(); string? code = null, name = null;
+    using (var r = Cmd(c, "SELECT t.Code,t.Name FROM Members m JOIN Teams t ON t.Code=m.Code WHERE m.UserId=$u", ("$u", Cur(x).Id)).ExecuteReader()) if (r.Read()) { code = r.GetString(0); name = r.GetString(1); }
+    if (code is null) return Results.Json(new { code });
+    var now = DateTime.UtcNow.AddHours(2); var sat = now.AddDays(-(((int)now.DayOfWeek + 1) % 7)).ToString("yyyy-MM-dd"); var l = new List<object>();
+    using var q = Cmd(c, @"SELECT u.Id,u.Name,(SELECT Data FROM Docs WHERE UserId=u.Id AND Col='profile' AND Id='me'),
+        (SELECT COALESCE(SUM(MIN(COALESCE(json_extract(Data,'$.pts'),0),10)),0) FROM Docs WHERE UserId=u.Id AND Col='done' AND Id>=$d) S
+        FROM Members m JOIN Users u ON u.Id=m.UserId AND u.Active=1 WHERE m.Code=$c ORDER BY S DESC,u.Name", ("$d", sat), ("$c", code)).ExecuteReader();
+    while (q.Read()) l.Add(new { me = q.GetString(0) == Cur(x).Id, name = q.GetString(1).Split(' ')[0], avatar = q.IsDBNull(2) ? (JsonElement?)null : JsonSerializer.Deserialize<JsonElement>(q.GetString(2)), stars = Convert.ToInt64(q.GetValue(3)) });
+    return Results.Json(new { code, name, members = l });
+});
+app.MapPost("/api/team", (HttpContext x, JsonElement b) =>
+{
+    var k = "team|" + Cur(x).Id; if (Blocked(k, 15)) return Err(429, "جربت كتير. استنى 10 دقايق.");
+    var name = Str(b, "name").Trim(); var code = Str(b, "code").Trim().ToUpperInvariant();
+    using var c = Open();
+    if (code == "")
+    {
+        if (name.Length is 0 or > 30) return Err(400, "اكتب اسم الفريق.");
+        const string A = "ABCDEFGHJKMNPQRSTUVWXYZ23456789"; code = RandomNumberGenerator.GetString(A, 8);
+        Cmd(c, "INSERT INTO Teams VALUES($c,$n)", ("$c", code), ("$n", name)).ExecuteNonQuery();
+    }
+    else if ((long)Cmd(c, "SELECT COUNT(*) FROM Teams WHERE Code=$c", ("$c", code)).ExecuteScalar()! == 0) { Fail(k); return Err(404, "الكود ده غلط. راجعه مع صاحبك."); }
+    if ((long)Cmd(c, "SELECT COUNT(*) FROM Members WHERE Code=$c", ("$c", code)).ExecuteScalar()! >= 12) return Err(400, "الفريق كومبليه، 12 بس.");
+    Cmd(c, "INSERT INTO Members VALUES($u,$c) ON CONFLICT(UserId) DO UPDATE SET Code=$c", ("$u", Cur(x).Id), ("$c", code)).ExecuteNonQuery();
+    return Results.Json(new { code });
+});
+app.MapDelete("/api/team", (HttpContext x) => { using var c = Open(); Cmd(c, "DELETE FROM Members WHERE UserId=$u; DELETE FROM Teams WHERE Code NOT IN (SELECT Code FROM Members)", ("$u", Cur(x).Id)).ExecuteNonQuery(); return Results.Json(new { ok = true }); });
 
 // بيانات الطالب نفسه: رقم الحساب بييجي من الجلسة، مش من الطلب
 app.MapGet("/api/data", (HttpContext x) =>
@@ -261,8 +360,8 @@ app.MapGet("/api/data", (HttpContext x) =>
 bool GoodDoc(string col, string id) => cols.Contains(col) && Regex.IsMatch(id, @"^[A-Za-z0-9_-]{1,80}\z");
 app.MapPut("/api/data/{col}/{id}", (HttpContext x, string col, string id, JsonElement b) =>
 {
-    var s = b.GetRawText();
-    if (!GoodDoc(col, id) || b.ValueKind != JsonValueKind.Object || s.Length > 4000) return Err(400, "البيانات مش مظبوطة.");
+    var s = b.GetRawText(); var photo = col == "profile" && id == "photo";
+    if (!GoodDoc(col, id) || b.ValueKind != JsonValueKind.Object || s.Length > (photo ? 130_000 : 4000) || (photo && !Regex.IsMatch(Str(b, "src"), @"^data:image/jpeg;base64,[A-Za-z0-9+/=]+\z"))) return Err(400, "البيانات مش مظبوطة.");
     using var c = Open();
     Cmd(c, "INSERT INTO Docs VALUES($u,$c,$i,$d) ON CONFLICT DO UPDATE SET Data=$d", ("$u", Cur(x).Id), ("$c", col), ("$i", id), ("$d", s)).ExecuteNonQuery();
     return Results.Json(new { ok = true });

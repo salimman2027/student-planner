@@ -1,0 +1,82 @@
+package net.premiumasp.student;
+
+import android.app.*;
+import android.content.*;
+import android.content.pm.ServiceInfo;
+import android.media.*;
+import android.os.*;
+import org.json.*;
+
+/** تليفون ولي الأمر: بيسأل السيرفر كل دقيقة، ويطلّع إشعار بصوت عالي لو ابنه داس SOS. */
+public class WatchService extends Service {
+    static volatile boolean running = false;
+    HandlerThread ht; Handler h; PowerManager.WakeLock wl; int bad = 0;
+
+    @Override public IBinder onBind(Intent i) { return null; }
+
+    static void channels(Context c) {
+        if (Build.VERSION.SDK_INT < 26) return;
+        NotificationManager nm = c.getSystemService(NotificationManager.class);
+        nm.createNotificationChannel(new NotificationChannel("watch", "المتابعة شغالة", NotificationManager.IMPORTANCE_MIN));
+        nm.createNotificationChannel(new NotificationChannel("info", "الاطمئنان", NotificationManager.IMPORTANCE_DEFAULT));
+        NotificationChannel s = new NotificationChannel("sos", "نجدة SOS", NotificationManager.IMPORTANCE_HIGH);
+        s.setSound(RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM), new AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_ALARM).build());
+        s.enableVibration(true); s.setVibrationPattern(new long[]{0, 800, 300, 800, 300, 800});
+        nm.createNotificationChannel(s);
+    }
+    Notification.Builder nb(String ch) {
+        PendingIntent pi = PendingIntent.getActivity(this, 0, new Intent(this, MainActivity.class), PendingIntent.FLAG_IMMUTABLE);
+        return (Build.VERSION.SDK_INT >= 26 ? new Notification.Builder(this, ch) : new Notification.Builder(this)).setContentIntent(pi).setSmallIcon(android.R.drawable.ic_dialog_info);
+    }
+    Notification keep(String t) { return nb("watch").setContentTitle("بنطمن على ولادك").setContentText(t).setOngoing(true).build(); }
+
+    @Override public int onStartCommand(Intent i, int f, int id) {
+        channels(this);
+        try {
+            if (Build.VERSION.SDK_INT >= 34) startForeground(2, keep("هيوصلك إشعار لو حد داس SOS"), ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE);
+            else startForeground(2, keep("هيوصلك إشعار لو حد داس SOS"));
+        } catch (Exception e) { stopSelf(); return START_NOT_STICKY; }
+        if (ht == null) {
+            running = true; ht = new HandlerThread("watch"); ht.start(); h = new Handler(ht.getLooper());
+            wl = getSystemService(PowerManager.class).newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "student:watch"); wl.acquire();
+            h.post(this::poll);
+        }
+        return START_STICKY;
+    }
+
+    void poll() {
+        if (!running) return;
+        SharedPreferences p = Net.prefs(this); NotificationManager nm = getSystemService(NotificationManager.class);
+        try {
+            long after = p.getLong("alert", -1);
+            Net.Res r = Net.call("alerts" + (after >= 0 ? "?after=" + after : ""), null);
+            if (r.code == 401 || r.code == 403) {
+                nm.notify(3, nb("info").setContentTitle("المتابعة وقفت").setContentText("افتح التطبيق وسجّل دخولك تاني عشان يوصلك SOS").setAutoCancel(true).build());
+                p.edit().putBoolean("watch", false).apply(); running = false; stopSelf(); MainActivity.changed(); return;
+            }
+            if (r.code != 200) throw new java.io.IOException("HTTP " + r.code);
+            JSONObject o = new JSONObject(r.body); JSONArray a = o.getJSONArray("items");
+            long last = a.length() < 20 ? o.getLong("last") : a.getJSONObject(a.length() - 1).getLong("id");
+            for (int i = 0; i < a.length(); i++) {
+                JSONObject x = a.getJSONObject(i); String n = x.getString("name"), k = x.getString("kind"); boolean sos = k.equals("sos");
+                Notification.Builder b = nb(sos ? "sos" : "info").setAutoCancel(true)
+                        .setContentTitle(sos ? "SOS! " + n + " محتاج مساعدة" : n)
+                        .setContentText(sos ? "افتح التطبيق وشوف مكانه وكلّمه حالًا" : k.equals("ok") ? "بيطمّنك إنه بخير" : k.equals("out") ? "نزل من البيت" : "رجع البيت");
+                if (sos) {
+                    b.setCategory(Notification.CATEGORY_ALARM);
+                    if (Build.VERSION.SDK_INT < 26) b.setPriority(Notification.PRIORITY_MAX).setSound(RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM)).setVibrate(new long[]{0, 800, 300, 800});
+                }
+                Notification nt = b.build(); if (sos) nt.flags |= Notification.FLAG_INSISTENT;
+                nm.notify(100 + (int) (x.getLong("id") % 100000), nt);
+            }
+            p.edit().putLong("alert", last).apply();
+            if (bad >= 3) nm.notify(2, keep("هيوصلك إشعار لو حد داس SOS"));
+            bad = 0;
+        } catch (Exception e) { if (++bad == 3) nm.notify(2, keep("النت فاصل، الإشعارات مش هتوصل دلوقتي")); }
+        h.postDelayed(this::poll, 60_000);
+    }
+
+    @Override public void onDestroy() {
+        running = false; if (wl != null && wl.isHeld()) wl.release(); if (ht != null) ht.quitSafely(); super.onDestroy();
+    }
+}

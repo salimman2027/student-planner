@@ -35,6 +35,7 @@ form .go{margin-top:4px}.nar{max-width:420px}
 <label for="u">اسم المستخدم</label><input id="u" autocomplete="username" autocapitalize="none" required>
 <label for="p" id="pl">كلمة السر</label><input id="p" type="password" autocomplete="current-password" required>
 <p class="warn" id="e" role="alert"></p><button class="go" id="b">دخول</button></form>
+<p style="margin-top:20px" id="apk" hidden><a style="color:var(--link)" href="https://github.com/salimman2027/student-planner/releases/latest/download/StudentPlanner.apk">نزّل تطبيق الأندرويد</a></p>
 <p class="m" id="fg" style="margin-top:16px">نسيت كلمة السر؟ اطلب من المدير يعمل لك واحدة جديدة.</p></main>
 <script src="art.js"></script>
 <script>
@@ -43,7 +44,7 @@ document.getElementById("g").innerHTML=[{k:"basket",h:"spiky",s:1},{k:"hero",g:"
 const $=i=>document.getElementById(i);
 const api=async(u,m="GET",b)=>{let r;try{r=await fetch("api/"+u,{method:m,headers:b?{"Content-Type":"application/json"}:{},body:b?JSON.stringify(b):undefined})}catch(e){throw Error("مفيش اتصال بالسيرفر. جرب تاني.")}
   const j=await r.json().catch(()=>({}));if(r.status===401&&u!=="login")location.replace("login.html");if(!r.ok)throw Error(j.error||"حصل خطأ. جرب تاني.");return j};
-let mode="login";
+$("apk").hidden=!/Android/i.test(navigator.userAgent)||!!window.SPNative;let mode="login";
 api("setup").then(r=>{if(!r.needed)return;mode="setup";$("t").textContent="إنشاء حساب المدير";$("h").hidden=false;$("fg").hidden=true;$("b").textContent="إنشاء الحساب";$("u").value||="admin";$("pl").textContent="كلمة السر، 8 حروف أو أكتر";$("p").autocomplete="new-password"}).catch(x=>$("e").textContent=x.message);
 $("f").onsubmit=async e=>{e.preventDefault();$("e").textContent="";const b=e.submitter||$("f").querySelector("button");b.disabled=true;
   try{const r=await api(mode,"POST",{username:$("u").value,password:$("p").value});location.replace(({admin:"admin.html",parent:"parent.html"})[r.role]||"./")}catch(x){$("e").textContent=x.message}b.disabled=false};

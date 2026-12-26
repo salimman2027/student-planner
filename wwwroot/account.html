@@ -36,6 +36,7 @@ form .go{margin-top:4px}.nar{max-width:420px}
 <label for="p">كلمة السر الجديدة، 8 حروف أو أكتر</label><input id="p" type="password" autocomplete="new-password" minlength="8" required>
 <p class="warn" id="e" role="status"></p><button class="go">غيّر كلمة السر</button></form>
 <button id="out" style="margin-top:32px">تسجيل خروج</button></main>
+<script src="vault.js"></script>
 <script>
 {
 const $=i=>document.getElementById(i);
@@ -43,8 +44,8 @@ const api=async(u,m="GET",b)=>{let r;try{r=await fetch("api/"+u,{method:m,header
   const j=await r.json().catch(()=>({}));if(r.status===401&&u!=="login")location.replace("login.html");if(!r.ok)throw Error(j.error||"حصل خطأ. جرب تاني.");return j};
 api("me").then(m=>{$("n").textContent=m.name;$("u").value=m.username}).catch(()=>{});
 $("f").onsubmit=async e=>{e.preventDefault();const s=(t,ok)=>{$("e").textContent=t;$("e").className="warn"+(ok?" ok":"")};
-  try{await api("password","POST",{old:$("o").value,password:$("p").value});$("o").value=$("p").value="";s("كلمة السر اتغيرت.",1)}catch(x){s(x.message)}};
-$("out").onclick=async()=>{try{await api("logout","POST")}catch(e){}location.replace("login.html")};
+  try{const o=$("o").value,p=$("p").value,b={old:o,password:p};if((await api("me")).role==="student"){await api("verify","POST",{password:o});const m=(await api("data")).profile.vault;if(m){try{b.vault=await VAULT.wrap(await VAULT.unwrap(m,o),p)}catch(x){b.keepVault=true}}}await api("password","POST",b);$("o").value=$("p").value="";s("كلمة السر اتغيرت.",1)}catch(x){s(x.message)}};
+$("out").onclick=async()=>{window.SPNative?.stopAll();try{await api("logout","POST")}catch(e){}location.replace("login.html")};
 }
 </script>
 </body>

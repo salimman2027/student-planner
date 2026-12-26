@@ -1,0 +1,13 @@
+plugins { id 'com.android.application' }
+// التوقيع الثابت من GitHub Secrets: KEYSTORE_B64 و KEY_PASS. من غيرهم بيتوقع بمفتاح مؤقت والتحديث محتاج مسح القديم.
+def ks = file('release.keystore')
+def pass = System.getenv('KEY_PASS')
+def run = (System.getenv('GITHUB_RUN_NUMBER') ?: '1') as int
+android {
+    namespace 'net.premiumasp.student'
+    compileSdk 34
+    defaultConfig { applicationId 'net.premiumasp.student'; minSdk 24; targetSdk 34; versionCode run; versionName "1." + run }
+    signingConfigs { if (ks.exists() && pass) { fixed { storeFile ks; storePassword pass; keyAlias 'student'; keyPassword pass } } }
+    buildTypes { release { minifyEnabled false; signingConfig ks.exists() && pass ? signingConfigs.fixed : signingConfigs.debug } }
+    compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
+}
