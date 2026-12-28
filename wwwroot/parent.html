@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>أولادي</title>
+<script src="ui.js"></script>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Baloo+Bhaijaan+2:wght@700&family=Readex+Pro:wght@400;600&display=swap">
 <style>
 :root{color-scheme:light dark;--bg:light-dark(#fff,#0f1630);--ink:light-dark(#151b33,#eef1fb);--mute:light-dark(#555d78,#aeb7d4);--line:light-dark(#d3d8e6,#38426a);--main:light-dark(#1f47c8,#2a50cc);--link:light-dark(#1f47c8,#9db5ff);
@@ -46,8 +47,8 @@ const api=async(u,m="GET",b)=>{let r;try{r=await fetch("api/"+u,{method:m,header
   const j=await r.json().catch(()=>({}));if(r.status===401&&u!=="login")location.replace("login.html");if(!r.ok)throw Error(j.error||"حصل خطأ. جرب تاني.");return j};
 
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>"&#"+c.charCodeAt(0)+";"),KN={track:"مكانه",out:"نزل من البيت",home:"رجع البيت",ok:"طمّنك إنه بخير",ride:"طلب حد ياخده",report:"بلّغ عن رسالة",sos:"طلب نجدة SOS"};
-const ago=t=>{const m=Math.max(0,Math.round((Date.now()-new Date(t))/6e4));return m<1?"دلوقتي":m<60?`من ${m} دقيقة`:m<1440?`من ${Math.floor(m/60)} ساعة و${m%60} دقيقة`:new Date(t).toLocaleDateString("ar-EG-u-nu-latn")};
-const at=t=>new Date(t).toLocaleString("ar-EG-u-nu-latn",{weekday:"short",hour:"numeric",minute:"2-digit"}),map=l=>`https://maps.google.com/?q=${Number(l.lat)},${Number(l.lng)}`;
+const ago=t=>{const m=Math.max(0,Math.round((Date.now()-new Date(t))/6e4));return m<1?"دلوقتي":m<60?`من ${m} دقيقة`:m<1440?`من ${Math.floor(m/60)} ساعة و${m%60} دقيقة`:new Date(t).toLocaleDateString(LOC)};
+const at=t=>new Date(t).toLocaleString(LOC,{weekday:"short",hour:"numeric",minute:"2-digit"}),map=l=>`https://maps.google.com/?q=${Number(l.lat)},${Number(l.lng)}`;
 const tel=p=>String(p??"").replace(/[٠-٩]/g,d=>"٠١٢٣٤٥٦٧٨٩".indexOf(d)).replace(/[^\d+]/g,"");
 const APPS=[["إندرايف","sinet.startup.inDriver"],["كريم","com.careem.acma"],["ديدي","com.didiglobal.passenger"]],dur=m=>m<60?m+" دقيقة":`${Math.floor(m/60)} ساعة${m%60?` و${m%60} دقيقة`:""}`;
 const uber=(r,n)=>"https://m.uber.com/ul/?"+Object.entries({action:"setPickup","pickup[latitude]":r.lat,"pickup[longitude]":r.lng,"pickup[nickname]":"مكان "+n,"dropoff[latitude]":r.to.lat,"dropoff[longitude]":r.to.lng,"dropoff[nickname]":r.to.name}).map(([k,v])=>k+"="+encodeURIComponent(v)).join("&");

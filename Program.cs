@@ -12,7 +12,7 @@ builder.WebHost.ConfigureKestrel(o => o.Limits.MaxRequestBodySize = 420 * 1024);
 var app = builder.Build();
 
 const string Cookie = "sp_session";
-string[] cols = ["slots", "done", "exams", "rewards", "claims", "profile", "money", "friends", "upcoming", "vault", "places", "teachers", "sleep"];
+string[] cols = ["slots", "done", "exams", "rewards", "claims", "profile", "money", "friends", "upcoming", "vault", "places", "teachers", "sleep", "spots"];
 string[] audio = ["audio/webm", "audio/ogg", "audio/mp4"];
 string[] kinds = ["track", "out", "home", "ok", "sos", "ride"];
 var dir = builder.Configuration["DataDir"] ?? Path.Combine(app.Environment.ContentRootPath, "App_Data");
@@ -669,8 +669,13 @@ app.MapGet("/api/data", (HttpContext x) =>
 bool GoodDoc(string col, string id) => cols.Contains(col) && Regex.IsMatch(id, @"^[A-Za-z0-9_-]{1,80}\z");
 app.MapPut("/api/data/{col}/{id}", (HttpContext x, string col, string id, JsonElement b) =>
 {
-    var s = b.GetRawText(); var photo = col == "profile" && id == "photo";
-    if (!GoodDoc(col, id) || b.ValueKind != JsonValueKind.Object || s.Length > (photo ? 130_000 : 4000) || (photo && !Regex.IsMatch(Str(b, "src"), @"^data:image/jpeg;base64,[A-Za-z0-9+/=]+\z"))) return Err(400, "البيانات مش مظبوطة.");
+    var s = b.GetRawText(); if (col == "spots" && b.ValueKind == JsonValueKind.Object && Str(b, "src") != "")
+    {
+        // صورة مطعم أو كافيه: صغيرة، ولحد 30 مكان
+        if (!GoodDoc(col, id) || s.Length > 45_000 || Str(b, "name").Length is 0 or > 60 || !Regex.IsMatch(Str(b, "src"), @"^data:image/jpeg;base64,[A-Za-z0-9+/=]+\z")) return Err(400, "البيانات مش مظبوطة.");
+    }
+    var photo = col == "profile" && (id is "photo" or "car1" or "car2" or "car3" or "car4" or "car5" or "car6");
+    if (!GoodDoc(col, id) || b.ValueKind != JsonValueKind.Object || s.Length > (photo ? 130_000 : col == "spots" ? 45_000 : 4000) || (photo && !Regex.IsMatch(Str(b, "src"), @"^data:image/jpeg;base64,[A-Za-z0-9+/=]+\z"))) return Err(400, "البيانات مش مظبوطة.");
     using var c = Open();
     Cmd(c, "INSERT INTO Docs VALUES($u,$c,$i,$d) ON CONFLICT DO UPDATE SET Data=$d", ("$u", Cur(x).Id), ("$c", col), ("$i", id), ("$d", s)).ExecuteNonQuery();
     return Results.Json(new { ok = true });

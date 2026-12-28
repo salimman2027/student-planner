@@ -43,16 +43,17 @@ public class ScreenTime extends BroadcastReceiver {
     }
 
     @Override public void onReceive(Context c, Intent i) {
+        L.init(c);
         SharedPreferences p = Net.prefs(c); int max = p.getInt("scrMax", 0); long now = System.currentTimeMillis();
         if (max <= 0 || !c.getSystemService(PowerManager.class).isInteractive() || now - p.getLong("scrAt", 0) < 28 * 60_000L) return;
         int m = minutes(c); if (m < max) return;
-        String t = "اقفل الموبايل شوية عشان صحتك";
+        String t = L.t("اقفل الموبايل شوية عشان صحتك");
         try { JSONArray a = new JSONArray(p.getString("scrMsg", "[]")); if (a.length() > 0) { int n = p.getInt("scrN", 0); t = a.getString(n % a.length()); p.edit().putInt("scrN", n + 1).apply(); } } catch (Exception ignored) {}
         NotificationManager nm = c.getSystemService(NotificationManager.class);
-        if (Build.VERSION.SDK_INT >= 26) nm.createNotificationChannel(new NotificationChannel("scr", "وقت الموبايل", NotificationManager.IMPORTANCE_HIGH));
+        if (Build.VERSION.SDK_INT >= 26) nm.createNotificationChannel(new NotificationChannel("scr", L.t("وقت الموبايل"), NotificationManager.IMPORTANCE_HIGH));
         PendingIntent open = PendingIntent.getActivity(c, 0, new Intent(c, MainActivity.class), PendingIntent.FLAG_IMMUTABLE);
         Notification.Builder b = Build.VERSION.SDK_INT >= 26 ? new Notification.Builder(c, "scr") : new Notification.Builder(c).setDefaults(Notification.DEFAULT_ALL);
-        nm.notify(50, b.setContentTitle("بقالك " + m / 60 + " ساعة و" + m % 60 + " دقيقة على الموبايل").setContentText(t).setStyle(new Notification.BigTextStyle().bigText(t)).setSmallIcon(android.R.drawable.ic_lock_idle_alarm).setAutoCancel(true).setContentIntent(open).build());
+        nm.notify(50, b.setContentTitle(L.t("بقالك ") + m / 60 + L.t(" ساعة و") + m % 60 + L.t(" دقيقة على الموبايل")).setContentText(t).setStyle(new Notification.BigTextStyle().bigText(t)).setSmallIcon(android.R.drawable.ic_lock_idle_alarm).setAutoCancel(true).setContentIntent(open).build());
         p.edit().putLong("scrAt", now).apply();
     }
 }

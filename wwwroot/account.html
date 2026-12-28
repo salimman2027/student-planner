@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>حسابي</title>
+<script src="ui.js"></script>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Baloo+Bhaijaan+2:wght@700&family=Readex+Pro:wght@400;600&display=swap">
 <style>
 :root{color-scheme:light dark;--bg:light-dark(#fff,#0f1630);--ink:light-dark(#151b33,#eef1fb);--mute:light-dark(#555d78,#aeb7d4);--line:light-dark(#d3d8e6,#38426a);--main:light-dark(#1f47c8,#2a50cc);--link:light-dark(#1f47c8,#9db5ff);
@@ -35,6 +36,7 @@ form .go{margin-top:4px}.nar{max-width:420px}
 <label for="o">كلمة السر الحالية</label><input id="o" type="password" autocomplete="current-password" required>
 <label for="p">كلمة السر الجديدة، 8 حروف أو أكتر</label><input id="p" type="password" autocomplete="new-password" minlength="8" required>
 <p class="warn" id="e" role="status"></p><button class="go">غيّر كلمة السر</button></form>
+<h2 style="margin-top:28px">الإعدادات</h2><div data-ui></div>
 <button id="out" style="margin-top:32px">تسجيل خروج</button></main>
 <script src="vault.js"></script>
 <script>

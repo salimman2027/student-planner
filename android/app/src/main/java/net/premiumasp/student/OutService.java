@@ -21,20 +21,21 @@ public class OutService extends Service {
         NotificationManager nm = getSystemService(NotificationManager.class);
         Notification.Builder b;
         if (Build.VERSION.SDK_INT >= 26) {
-            nm.createNotificationChannel(new NotificationChannel("out", "مشاركة المكان", NotificationManager.IMPORTANCE_LOW));
+            nm.createNotificationChannel(new NotificationChannel("out", L.t("مشاركة المكان"), NotificationManager.IMPORTANCE_LOW));
             b = new Notification.Builder(this, "out");
         } else b = new Notification.Builder(this);
         PendingIntent open = PendingIntent.getActivity(this, 0, new Intent(this, MainActivity.class), PendingIntent.FLAG_IMMUTABLE);
         PendingIntent home = PendingIntent.getService(this, 1, new Intent(this, OutService.class).setAction(HOME), PendingIntent.FLAG_IMMUTABLE);
-        return b.setContentTitle("بابا وماما بيطمنوا عليك").setContentText(t).setSmallIcon(android.R.drawable.ic_menu_mylocation).setOngoing(true).setContentIntent(open)
-                .addAction(new Notification.Action.Builder(null, "رجعت البيت", home).build()).build();
+        return b.setContentTitle(L.t("بابا وماما بيطمنوا عليك")).setContentText(t).setSmallIcon(android.R.drawable.ic_menu_mylocation).setOngoing(true).setContentIntent(open)
+                .addAction(new Notification.Action.Builder(null, L.t("رجعت البيت"), home).build()).build();
     }
     void update(String t) { if (running) getSystemService(NotificationManager.class).notify(1, note(t)); }
 
     @Override public int onStartCommand(Intent i, int f, int id) {
+        L.init(this);
         try {
-            if (Build.VERSION.SDK_INT >= 29) startForeground(1, note("بنجيب مكانك…"), ServiceInfo.FOREGROUND_SERVICE_TYPE_LOCATION);
-            else startForeground(1, note("بنجيب مكانك…"));
+            if (Build.VERSION.SDK_INT >= 29) startForeground(1, note(L.t("بنجيب مكانك…")), ServiceInfo.FOREGROUND_SERVICE_TYPE_LOCATION);
+            else startForeground(1, note(L.t("بنجيب مكانك…")));
         } catch (Exception e) { stopSelf(); return START_NOT_STICKY; }
         if (ht == null) { ht = new HandlerThread("out"); ht.start(); h = new Handler(ht.getLooper()); }
         if (i != null && HOME.equals(i.getAction())) { h.removeCallbacksAndMessages(null); h.post(this::goHome); return START_NOT_STICKY; }
@@ -57,7 +58,7 @@ public class OutService extends Service {
             try { int c = Net.call("loc", body).code; ok = c == 200 || c == 401; } catch (Exception e) { SystemClock.sleep(3000); }
         }
         final boolean sent = ok;
-        new Handler(Looper.getMainLooper()).post(() -> android.widget.Toast.makeText(this, sent ? "حمد لله على السلامة! بلّغنا حساب بابا وماما" : "النت فاصل، بابا وماما ما وصلهمش إنك رجعت", android.widget.Toast.LENGTH_LONG).show());
+        new Handler(Looper.getMainLooper()).post(() -> android.widget.Toast.makeText(this, sent ? L.t("حمد لله على السلامة! بلّغنا حساب بابا وماما") : L.t("النت فاصل، بابا وماما ما وصلهمش إنك رجعت"), android.widget.Toast.LENGTH_LONG).show());
         Net.prefs(this).edit().putBoolean("out", false).apply();
         running = false; stopSelf(); MainActivity.changed();
     }
@@ -79,7 +80,7 @@ public class OutService extends Service {
         try {
             for (String p : new String[]{LocationManager.GPS_PROVIDER, LocationManager.NETWORK_PROVIDER})
                 if (lm.getAllProviders().contains(p) && lm.isProviderEnabled(p)) lm.requestLocationUpdates(p, 1000, 0, me, ht.getLooper());
-        } catch (SecurityException e) { update("اسمح للتطبيق يستخدم المكان"); }
+        } catch (SecurityException e) { update(L.t("اسمح للتطبيق يستخدم المكان")); }
         h.postDelayed(() -> finish(me), WAIT);
     }
 
@@ -98,13 +99,13 @@ public class OutService extends Service {
         long since = System.currentTimeMillis() - pr.getLong("sent", 0);
         if (hasHome && best != null && since < EVERY - 60_000L) { h.postDelayed(this::locate, Math.min(CHECK, EVERY - since)); return; }
         String msg; boolean ok = false;
-        if (best == null) msg = "مش عارفين نجيب مكانك. افتح الـGPS.";
+        if (best == null) msg = L.t("مش عارفين نجيب مكانك. افتح الـGPS.");
         else try {
             int c = Net.call("loc", String.format(Locale.US, "{\"kind\":\"track\",\"lat\":%.6f,\"lng\":%.6f,\"acc\":%.0f}", best.getLatitude(), best.getLongitude(), best.getAccuracy())).code;
             ok = c == 200;
             if (c == 401 || c == 403) { Net.prefs(this).edit().putBoolean("out", false).apply(); running = false; stopSelf(); MainActivity.changed(); return; }
-            msg = ok ? "آخر مكان اتبعت " + android.text.format.DateFormat.getTimeFormat(this).format(new java.util.Date()) : "مكانك ما اتبعتش، هنجرب تاني";
-        } catch (Exception e) { msg = "النت فاصل، هنجرب تاني"; }
+            msg = ok ? L.t("آخر مكان اتبعت ") + android.text.format.DateFormat.getTimeFormat(this).format(new java.util.Date()) : L.t("مكانك ما اتبعتش، هنجرب تاني");
+        } catch (Exception e) { msg = L.t("النت فاصل، هنجرب تاني"); }
         if (ok) Net.prefs(this).edit().putLong("sent", System.currentTimeMillis()).apply();
         update(msg); MainActivity.changed();
         h.postDelayed(this::locate, ok ? (hasHome ? CHECK : EVERY) : RETRY);

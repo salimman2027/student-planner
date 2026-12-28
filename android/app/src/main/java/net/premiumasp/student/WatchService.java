@@ -17,14 +17,14 @@ public class WatchService extends Service {
     static void channels(Context c) {
         if (Build.VERSION.SDK_INT < 26) return;
         NotificationManager nm = c.getSystemService(NotificationManager.class);
-        nm.createNotificationChannel(new NotificationChannel("watch", "المتابعة شغالة", NotificationManager.IMPORTANCE_MIN));
-        nm.createNotificationChannel(new NotificationChannel("info", "الاطمئنان", NotificationManager.IMPORTANCE_DEFAULT));
-        nm.createNotificationChannel(new NotificationChannel("ride", "طلبات محتاجة رد", NotificationManager.IMPORTANCE_HIGH));
-        nm.createNotificationChannel(new NotificationChannel("chat", "رسايل الصحاب", NotificationManager.IMPORTANCE_DEFAULT));
-        NotificationChannel r = new NotificationChannel("ring", "رن الصحاب", NotificationManager.IMPORTANCE_HIGH);
+        nm.createNotificationChannel(new NotificationChannel("watch", L.t("المتابعة شغالة"), NotificationManager.IMPORTANCE_MIN));
+        nm.createNotificationChannel(new NotificationChannel("info", L.t("الاطمئنان"), NotificationManager.IMPORTANCE_DEFAULT));
+        nm.createNotificationChannel(new NotificationChannel("ride", L.t("طلبات محتاجة رد"), NotificationManager.IMPORTANCE_HIGH));
+        nm.createNotificationChannel(new NotificationChannel("chat", L.t("رسايل الصحاب"), NotificationManager.IMPORTANCE_DEFAULT));
+        NotificationChannel r = new NotificationChannel("ring", L.t("رن الصحاب"), NotificationManager.IMPORTANCE_HIGH);
         r.setSound(RingtoneManager.getDefaultUri(RingtoneManager.TYPE_RINGTONE), new AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_NOTIFICATION_RINGTONE).build()); r.enableVibration(true);
         nm.createNotificationChannel(r);
-        NotificationChannel s = new NotificationChannel("sos", "نجدة SOS", NotificationManager.IMPORTANCE_HIGH);
+        NotificationChannel s = new NotificationChannel("sos", L.t("نجدة SOS"), NotificationManager.IMPORTANCE_HIGH);
         s.setSound(RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM), new AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_ALARM).build());
         s.enableVibration(true); s.setVibrationPattern(new long[]{0, 800, 300, 800, 300, 800});
         nm.createNotificationChannel(s);
@@ -35,10 +35,11 @@ public class WatchService extends Service {
     }
     boolean kid() { return Net.prefs(this).getBoolean("kid", false); }
     boolean boss() { return Net.prefs(this).getBoolean("boss", false); }
-    String on() { return boss() ? "هيوصلك إشعار لما طالب يطلب حساب" : kid() ? "هيوصلك رن ورسايل صحابك" : "هيوصلك إشعار لو حد داس SOS"; }
-    Notification keep(String t) { return nb("watch").setContentTitle(boss() ? "متابعة طلبات الحسابات شغالة" : kid() ? "لاسلكي الصحاب شغال" : "بنطمن على ولادك").setContentText(t).setOngoing(true).build(); }
+    String on() { return boss() ? L.t("هيوصلك إشعار لما طالب يطلب حساب") : kid() ? L.t("هيوصلك رن ورسايل صحابك") : L.t("هيوصلك إشعار لو حد داس SOS"); }
+    Notification keep(String t) { return nb("watch").setContentTitle(boss() ? L.t("متابعة طلبات الحسابات شغالة") : kid() ? L.t("لاسلكي الصحاب شغال") : L.t("بنطمن على ولادك")).setContentText(t).setOngoing(true).build(); }
 
     @Override public int onStartCommand(Intent i, int f, int id) {
+        L.init(this);
         channels(this);
         try {
             if (Build.VERSION.SDK_INT >= 34) startForeground(2, keep(on()), ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE);
@@ -60,7 +61,7 @@ public class WatchService extends Service {
             long after = p.getLong("alert", -1);
             Net.Res r = Net.call("alerts?v=3" + (after >= 0 ? "&after=" + after : "") + (kid() ? "&wait=25" : ""), null);
             if (r.code == 401 || r.code == 403) {
-                nm.notify(3, nb("info").setContentTitle("المتابعة وقفت").setContentText("افتح التطبيق وسجّل دخولك تاني عشان الإشعارات توصلك").setAutoCancel(true).build());
+                nm.notify(3, nb("info").setContentTitle(L.t("المتابعة وقفت")).setContentText(L.t("افتح التطبيق وسجّل دخولك تاني عشان الإشعارات توصلك")).setAutoCancel(true).build());
                 p.edit().putBoolean("watch", false).apply(); running = false; stopSelf(); MainActivity.changed(); return;
             }
             if (r.code != 200) throw new java.io.IOException("HTTP " + r.code);
@@ -71,8 +72,8 @@ public class WatchService extends Service {
                 boolean ring = k.equals("ring"), chat = ring || k.equals("text") || k.equals("voice");
                 if (chat && MainActivity.front) continue; // البرنامج مفتوح وبيعرضها بنفسه
                 Notification.Builder b = nb(ring ? "ring" : chat ? "chat" : sos ? "sos" : k.equals("ride") || k.equals("report") || k.equals("signup") ? "ride" : "info").setAutoCancel(true)
-                        .setContentTitle(sos ? "SOS! " + n + " محتاج مساعدة" : n)
-                        .setContentText(k.equals("signup") ? "طالب جديد عايز حساب. افتح ووافق أو ارفض" : ring ? "بيرن عليك! افتح ورد عليه" : chat ? (k.equals("voice") ? "بعتلك رسالة صوت" : "بعتلك رسالة") : k.equals("report") ? "بلّغ عن رسالة ضايقته، افتح وشوفها" : sos ? "افتح التطبيق وشوف مكانه وكلّمه حالًا" : k.equals("ok") ? "بيطمّنك إنه بخير" : k.equals("out") ? "نزل من البيت" : k.equals("ride") ? "عايز حد ياخده. افتح وشوف مكانه" : "وصل البيت بالسلامة");
+                        .setContentTitle(sos ? "SOS! " + n + L.t(" محتاج مساعدة") : n)
+                        .setContentText(k.equals("signup") ? L.t("طالب جديد عايز حساب. افتح ووافق أو ارفض") : ring ? L.t("بيرن عليك! افتح ورد عليه") : chat ? (k.equals("voice") ? L.t("بعتلك رسالة صوت") : L.t("بعتلك رسالة")) : k.equals("report") ? L.t("بلّغ عن رسالة ضايقته، افتح وشوفها") : sos ? L.t("افتح التطبيق وشوف مكانه وكلّمه حالًا") : k.equals("ok") ? L.t("بيطمّنك إنه بخير") : k.equals("out") ? L.t("نزل من البيت") : k.equals("ride") ? L.t("عايز حد ياخده. افتح وشوف مكانه") : L.t("وصل البيت بالسلامة"));
                 if (sos) {
                     b.setCategory(Notification.CATEGORY_ALARM);
                     if (Build.VERSION.SDK_INT < 26) b.setPriority(Notification.PRIORITY_MAX).setSound(RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM)).setVibrate(new long[]{0, 800, 300, 800});
@@ -83,7 +84,7 @@ public class WatchService extends Service {
             p.edit().putLong("alert", last).apply();
             if (bad >= 3) nm.notify(2, keep(on()));
             bad = 0; ok = true;
-        } catch (Exception e) { if (++bad == 3) nm.notify(2, keep("النت فاصل، الإشعارات مش هتوصل دلوقتي")); }
+        } catch (Exception e) { if (++bad == 3) nm.notify(2, keep(L.t("النت فاصل، الإشعارات مش هتوصل دلوقتي"))); }
         h.postDelayed(this::poll, kid() ? ok && SystemClock.elapsedRealtime() - t0 > 3000 ? 500 : ok ? 4_000 : 25_000 : 60_000);
     }
 

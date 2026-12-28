@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>حسابات الطلبة</title>
+<script src="ui.js"></script>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Baloo+Bhaijaan+2:wght@700&family=Readex+Pro:wght@400;600&display=swap">
 <style>
 :root{color-scheme:light dark;--bg:light-dark(#fff,#0f1630);--ink:light-dark(#151b33,#eef1fb);--mute:light-dark(#555d78,#aeb7d4);--line:light-dark(#d3d8e6,#38426a);--main:light-dark(#1f47c8,#2a50cc);--link:light-dark(#1f47c8,#9db5ff);
@@ -56,12 +57,12 @@ const api=async(u,m="GET",b)=>{let r;try{r=await fetch("api/"+u,{method:m,header
 let L=[],T=[],id=null,K="students";const P=()=>K==="parents";
 const el=(t,x,c)=>{const e=document.createElement(t);if(x!=null)e.textContent=x;if(c)e.className=c;return e};
 function draw(){const q=$("q").value.trim().toLowerCase(),R=L.filter(s=>(s.name+" "+s.username).toLowerCase().includes(q));$("c").textContent=`${P()?"أولياء الأمور":"الطلبة"} (${L.length})`;$("new").textContent=P()?"إضافة ولي أمر":"إضافة طالب";document.querySelectorAll("[data-k]").forEach(b=>b.classList.toggle("on",b.dataset.k===K));
-  $("l").replaceChildren(...R.map(s=>{const r=el("div",null,"row st"+(s.active?"":" off")),i=el("div"),b=el("button","تعديل");i.append(el("b",s.name),el("span",s.username+"، "+(!s.active?"موقوف":s.lastLogin?"آخر دخول "+new Date(s.lastLogin).toLocaleDateString("ar-EG-u-nu-latn"):"لسه ما دخلش")+(P()?"، أولاده: "+(T.filter(t=>s.children.includes(t.id)).map(t=>t.name).join("، ")||"مفيش"):""),"m"));b.onclick=()=>open(s);r.append(i,b);return r}));
+  $("l").replaceChildren(...R.map(s=>{const r=el("div",null,"row st"+(s.active?"":" off")),i=el("div"),b=el("button","تعديل");i.append(el("b",s.name),el("span",s.username+"، "+(!s.active?"موقوف":s.lastLogin?"آخر دخول "+new Date(s.lastLogin).toLocaleDateString(LOC):"لسه ما دخلش")+(P()?"، أولاده: "+(T.filter(t=>s.children.includes(t.id)).map(t=>t.name).join("، ")||"مفيش"):""),"m"));b.onclick=()=>open(s);r.append(i,b);return r}));
   if(!R.length)$("l").append(el("p",L.length?"مفيش حد بالاسم ده.":P()?"ضيف بابا أو ماما واربطهم بأولادهم.":"ضيف أول طالب، وحدد له اسم مستخدم وكلمة سر."))}
 async function load(){try{const k=K;T=await api("students");const r=k==="parents"?await api(k):T;if(k!==K)return;L=r;$("m").textContent="";draw()}catch(x){$("m").textContent=x.message}}
 const gen=()=>{const A="abcdefghjkmnpqrstuvwxyz23456789";let o="";while(o.length<10){const v=crypto.getRandomValues(new Uint8Array(1))[0];if(v<248)o+=A[v%31]}return o};
 function open(s){id=s?.id||null;$("t").textContent=s?"تعديل "+s.name:P()?"ولي أمر جديد":"طالب جديد";$("n").value=s?.name||"";$("u").value=s?.username||"";$("p").value=s?"":gen();$("p").required=!s;
-  $("pl").textContent=s?"كلمة سر جديدة، سيبها فاضية لو مش هتتغير":"كلمة السر";$("a").checked=s?s.active:true;$("kb").hidden=!P();$("kd").replaceChildren(...T.map(t=>{const l=el("label"),i=el("input");i.type="checkbox";i.value=t.id;i.checked=!!s?.children?.includes(t.id);l.append(i,t.name+" ("+t.username+")");return l}));$("del").hidden=!s;$("del").textContent="حذف";$("e").textContent="";$("d").showModal()}
+  $("pl").textContent=s?"كلمة سر جديدة، سيبها فاضية لو مش هتتغير":"كلمة السر";$("a").checked=s?s.active:true;$("kb").hidden=!P();$("kd").replaceChildren(...T.map(t=>{const l=el("label"),i=el("input");i.type="checkbox";i.value=t.id;i.checked=!!s?.children?.includes(t.id);l.append(i,t.name+" ("+t.username+")");return l}));$("del").hidden=!s;$("del").textContent="حذف";delete $("del").dataset.s;$("e").textContent="";$("d").showModal()}
 $("new").onclick=()=>open();$("q").oninput=draw;$("gen").onclick=()=>$("p").value=gen();
 document.querySelectorAll("[data-x]").forEach(b=>b.onclick=()=>b.closest("dialog").close());
 $("f").onsubmit=async e=>{e.preventDefault();const p=$("p").value,u=$("u").value.trim().toLowerCase();
@@ -69,7 +70,7 @@ $("f").onsubmit=async e=>{e.preventDefault();const p=$("p").value,u=$("u").value
     if(p){$("ku").textContent=u;$("kp").textContent=p;$("cp").textContent="نسخ";$("k").showModal()}}catch(x){$("e").textContent=x.message}};
 $("k").onclose=()=>{$("kp").textContent=""};
 $("cp").onclick=async()=>{try{await navigator.clipboard.writeText(`منظم الطالب\n${new URL("login.html",location)}\nاسم المستخدم: ${$("ku").textContent}\nكلمة السر: ${$("kp").textContent}`);$("cp").textContent="اتنسخ"}catch(x){$("cp").textContent="انسخها يدوي"}};
-$("del").onclick=async()=>{if($("del").textContent==="حذف"){$("del").textContent="اضغط تاني لحذف الحساب وكل بياناته";return}
+$("del").onclick=async()=>{if(!$("del").dataset.s){$("del").dataset.s=1;$("del").textContent="اضغط تاني لحذف الحساب وكل بياناته";return}
   try{await api(K+"/"+id,"DELETE");$("d").close();load()}catch(x){$("e").textContent=x.message}};
 $("sm").ontoggle=async()=>{if(!$("sm").open)return;try{const s=await api("parents/smtp");$("ss").textContent=s.ready?"الإيميل شغال. سيب كلمة السر فاضية لو مش هتتغير.":"لسه ما اتظبطش، فملخص بكرة مش بيتبعت إيميل.";$("sh").value=s.host;$("sp").value=s.port;$("su").value=s.user}catch(x){$("se").textContent=x.message}};
 $("sf").onsubmit=async e=>{e.preventDefault();const b=$("sf").querySelector("button");b.disabled=true;$("se").textContent="بنجرّب…";try{await api("parents/smtp","POST",{host:$("sh").value,port:+$("sp").value,user:$("su").value,pass:$("sk").value,test:$("st1").value});$("sk").value="";$("se").textContent="اتبعتت التجربة واتحفظ. بص في الإيميل.";$("se").className="warn ok"}catch(x){$("se").textContent=x.message;$("se").className="warn"}b.disabled=false};
@@ -77,9 +78,9 @@ document.querySelectorAll("[data-k]").forEach(b=>b.onclick=()=>{K=b.dataset.k;L=
 // طلبات الطلبة الجداد
 let RS="";
 async function reqs(force){if(document.hidden&&!force)return;try{const R=await api("students/requests"),s=JSON.stringify(R);if(s===RS&&!force)return;RS=s;$("rq").hidden=!R.length;$("rc").textContent=`طلبات جديدة (${R.length})`;document.title=(R.length?`(${R.length}) `:"")+"حسابات الطلبة";
-  $("rl").replaceChildren(...R.map(q=>{const r=el("div",null,"row st"),i=el("div"),a=el("div",null,"act"),y=el("button","موافق","go"),n=el("button","رفض","no");i.append(el("b",q.name),el("span",q.username+"، بعت الطلب "+new Date(q.at).toLocaleString("ar-EG-u-nu-latn",{day:"numeric",month:"long",hour:"numeric",minute:"2-digit"}),"m"));
+  $("rl").replaceChildren(...R.map(q=>{const r=el("div",null,"row st"),i=el("div"),a=el("div",null,"act"),y=el("button","موافق","go"),n=el("button","رفض","no");i.append(el("b",q.name),el("span",q.username+"، بعت الطلب "+new Date(q.at).toLocaleString(LOC,{day:"numeric",month:"long",hour:"numeric",minute:"2-digit"}),"m"));
     const run=async(m,t)=>{y.disabled=n.disabled=true;try{await api("students/requests/"+q.id,m);$("rm").textContent=t;$("rm").className="warn ok";if(m==="POST")load()}catch(x){$("rm").textContent=x.message;$("rm").className="warn"}reqs(true)};
-    y.onclick=()=>run("POST",`${q.name} يقدر يدخل دلوقتي.`);n.onclick=()=>{if(n.textContent==="رفض")n.textContent="أكّد الرفض";else run("DELETE",`طلب ${q.name} اترفض.`)};a.append(y,n);r.append(i,a);return r}))}catch(x){}}
+    y.onclick=()=>run("POST",`${q.name} يقدر يدخل دلوقتي.`);n.onclick=()=>{if(!n.dataset.s){n.dataset.s=1;n.textContent="أكّد الرفض"}else run("DELETE",`طلب ${q.name} اترفض.`)};a.append(y,n);r.append(i,a);return r}))}catch(x){}}
 reqs();setInterval(reqs,20000);document.addEventListener("visibilitychange",()=>reqs());
 function notif(){const a=window.SPNative,w=$("nt");if(!a)return;w.hidden=false;if(!a.watchAdmin){w.replaceChildren(el("p","عايز إشعار لما طالب يطلب حساب؟ نزّل آخر نسخة من التطبيق.","m"));const l=el("a","نزّل النسخة الجديدة");l.href="https://github.com/salimman2027/student-planner/releases/latest/download/StudentPlanner.apk";l.style.color="var(--link)";w.append(l);return}
   const on=a.watching(),b=el("button",on?"اقفل الإشعارات":"شغّل الإشعارات",on?"":"go");b.onclick=()=>a.watchAdmin(!on);w.replaceChildren(el("p",on?"إشعارات طلبات الحسابات شغالة.":"يوصلك إشعار لما طالب يطلب حساب."),b)}
