@@ -90,6 +90,8 @@ public class MainActivity extends Activity {
     }
 
     class Bridge {
+        // وضع مشاهدة الفيديوهات: زرار الرجوع ما يشتغلش، والشاشة تتثبّت (Screen pinning) لحد ما الباسورد يتكتب
+        @JavascriptInterface public void kiosk(boolean on) { runOnUiThread(() -> { kioskOn = on; try { if (on) startLockTask(); else stopLockTask(); } catch (Exception ignored) {} getWindow().getDecorView().setSystemUiVisibility(on ? (android.view.View.SYSTEM_UI_FLAG_FULLSCREEN | android.view.View.SYSTEM_UI_FLAG_HIDE_NAVIGATION | android.view.View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY) : 0); }); }
         @JavascriptInterface public boolean isOut() { return OutService.running; }
         @JavascriptInterface public String lastSent() { return OutService.running ? "" + Net.prefs(MainActivity.this).getLong("sent", 0) : "0"; }
         @JavascriptInterface public void startOut() { runOnUiThread(() -> {
@@ -190,5 +192,6 @@ public class MainActivity extends Activity {
     @Override protected void onResume() { super.onResume(); front = true; changed(); }
     @Override protected void onPause() { super.onPause(); front = false; CookieManager.getInstance().flush(); }
     @Override protected void onDestroy() { if (self.get() == this) self = new WeakReference<>(null); web.destroy(); super.onDestroy(); }
-    @Override public void onBackPressed() { if (web.canGoBack()) web.goBack(); else super.onBackPressed(); }
+    volatile boolean kioskOn = false;
+    @Override public void onBackPressed() { if (kioskOn) return; if (web.canGoBack()) web.goBack(); else super.onBackPressed(); }
 }

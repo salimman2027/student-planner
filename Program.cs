@@ -12,7 +12,7 @@ builder.WebHost.ConfigureKestrel(o => o.Limits.MaxRequestBodySize = 420 * 1024);
 var app = builder.Build();
 
 const string Cookie = "sp_session";
-string[] cols = ["slots", "done", "exams", "rewards", "claims", "profile", "money", "friends", "upcoming", "vault", "places", "teachers", "sleep", "spots"];
+string[] cols = ["slots", "done", "exams", "rewards", "claims", "profile", "money", "friends", "upcoming", "vault", "places", "teachers", "sleep", "spots", "vids"];
 string[] audio = ["audio/webm", "audio/ogg", "audio/mp4"];
 string[] kinds = ["track", "out", "home", "ok", "sos", "ride"];
 var dir = builder.Configuration["DataDir"] ?? Path.Combine(app.Environment.ContentRootPath, "App_Data");
